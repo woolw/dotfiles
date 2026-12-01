@@ -42,22 +42,9 @@ build_prompt() {
 precmd_functions+=(build_prompt)
 
 # --- Completion ---
-autoload -Uz compinit
+# compinit itself runs earlier, from /etc/zshrc and Home Manager
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-
-# Only regenerate completion dump once per day
-() {
-  local zcd="${ZDOTDIR:-$HOME}/.zcompdump"
-  local zcdc="$zcd.zwc"
-  if [[ -f "$zcd"(#qN.mh+24) || ! -f "$zcd" ]]; then
-    compinit -u
-    [[ -f "$zcdc" ]] && rm -f "$zcdc"
-    zcompile "$zcd"
-  else
-    compinit -C -u
-  fi
-}
 
 # --- Keybindings ---
 bindkey -e
@@ -100,7 +87,7 @@ case "$OSTYPE" in
       echo "warning: DP-1 not connected, skipping EDID capture (pinning disabled this build)" >&2
     }
     alias nix-rebuild='_nixos-capture-edid; sudo nixos-rebuild switch --flake ~/dotfiles#nixos'
-    alias nix-update='_nixos-capture-edid; cd ~/dotfiles && sudo nix flake update && sudo nixos-rebuild switch --flake .#nixos'
+    alias nix-update='_nixos-capture-edid; cd ~/dotfiles && nix flake update && sudo nixos-rebuild switch --flake .#nixos'
     alias nix-gc='_nixos-capture-edid; sudo nix-collect-garbage -d && sudo nixos-rebuild boot --flake ~/dotfiles#nixos'
     alias nixos-uefi='systemctl reboot --firmware-setup'
     # One-shot reboot into the Windows dual-boot (systemd-boot auto-detected entry)
