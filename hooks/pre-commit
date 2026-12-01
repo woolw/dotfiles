@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 # Git pre-commit hook to format Nix files automatically
+set -euo pipefail
 
-# Get list of staged .nix files
-STAGED_NIX_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.nix$')
-
-if [ -z "$STAGED_NIX_FILES" ]; then
-    # No .nix files staged, skip formatting
+mapfile -d '' -t files < <(git diff --cached --name-only -z --diff-filter=ACM -- '*.nix')
+if ((${#files[@]} == 0)); then
     exit 0
 fi
 
-echo "Formatting staged Nix files..."
-
-# Format the staged files
-for file in $STAGED_NIX_FILES; do
-    nix run nixpkgs#nixfmt -- "$file"
-    # Re-stage the file after formatting
-    git add "$file"
+# Formatting and re-staging a partly staged file would commit the rest of it.
+for file in "${files[@]}"; do
+    if ! git diff --quiet -- "$file"; then
+        echo "error: $file is only partly staged; stage or stash the rest first" >&2
+        exit 1
+    fi
 done
 
+echo "Formatting staged Nix files..."
+nix run nixpkgs#nixfmt -- "${files[@]}"
+git add -- "${files[@]}"
 echo "✓ Nix files formatted and re-staged"
-exit 0

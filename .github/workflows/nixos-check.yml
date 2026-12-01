@@ -27,7 +27,6 @@ jobs:
 
       - name: Check flake formatting
         run: nix run nixpkgs#nixfmt-tree -- --fail-on-change .
-        continue-on-error: true
 
   check-darwin:
     runs-on: macos-latest
@@ -48,8 +47,6 @@ jobs:
 
       - name: statix
         run: nix run nixpkgs#statix -- check .
-        continue-on-error: true
 
       - name: deadnix
         run: nix run nixpkgs#deadnix -- --fail .
-        continue-on-error: true
