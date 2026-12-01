@@ -35,7 +35,7 @@ Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 
 ## System Info
 
-**NixOS** (primary desktop): hostname `nixos`, `linuxPackages_latest` kernel, NixOS 26.05, KDE Plasma 6 (Wayland, SDDM)
+**NixOS** (primary desktop): hostname `nixos`, `linuxPackages_latest` kernel, NixOS 27.05 (unstable), KDE Plasma 6 (Wayland, SDDM)
 
 **macOS** (laptop): hostname `darwin`, aarch64-darwin, nix-darwin + nix-homebrew, Determinate Nix (`nix.enable = false` — daemon managed externally)
 
@@ -68,7 +68,7 @@ darwin-rebuild switch --flake ~/dotfiles#darwin
 3. Switch: `sudo nixos-rebuild switch --flake ~/dotfiles#nixos`
 4. Commit with descriptive message
 
-Pre-commit hook auto-formats `.nix` files via `nixfmt`. CI (`.github/workflows/nixos-check.yml`, GitHub Actions) does NixOS and darwin dry-run builds and runs formatting (nixfmt), statix, and deadnix on every push (lint steps are non-blocking). The dry-runs only evaluate; verify darwin changes on the Mac with `darwin-rebuild build --flake ~/dotfiles#darwin`.
+Pre-commit hook auto-formats `.nix` files via `nixfmt`. CI (`.github/workflows/nixos-check.yml`, GitHub Actions) does NixOS and darwin dry-run builds and runs formatting (nixfmt), statix, and deadnix on every push. The dry-runs only evaluate; verify darwin changes on the Mac with `darwin-rebuild build --flake ~/dotfiles#darwin`.
 
 ## Cross-Platform Design
 

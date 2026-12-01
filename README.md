@@ -53,7 +53,14 @@ nix-rebuild
 │   ├── woolw/                # NixOS-specific (KDE Plasma, GTK)
 │   └── woolw-darwin/         # macOS-specific
 │
+├── code/                     # Project scaffolding script for ~/code
+├── docs/                     # Documented hardware/software issues
+├── gitui/                    # Git TUI theme
 ├── helix/                    # Helix editor (cross-platform)
+├── hooks/                    # Git hooks
+├── mpv/                      # Video player (cross-platform)
+├── wallpapers/
+├── windows/                  # Unattended install for the dual-boot
 ├── wezterm/                  # Terminal (cross-platform)
 └── zsh/                      # Shell (cross-platform)
 ```
