@@ -6,9 +6,10 @@
 
 {
   # AMD GPU Power Management Fix
-  # Udev rule applies on boot when device is detected
+  # Udev rule applies on boot when device is detected. 0x744c is the RX 7900 XT;
+  # without it the CPU's integrated GPU would be forced to high as well.
   services.udev.extraRules = ''
-    KERNEL=="card[0-9]*", SUBSYSTEM=="drm", DRIVERS=="amdgpu", ATTR{device/power_dpm_force_performance_level}="high"
+    KERNEL=="card[0-9]*", SUBSYSTEM=="drm", DRIVERS=="amdgpu", ATTRS{device}=="0x744c", ATTR{device/power_dpm_force_performance_level}="high"
   '';
 
   # Re-apply power settings after resume from suspend/hibernation
@@ -17,7 +18,7 @@
   powerManagement.resumeCommands = ''
     sleep 1
     for card in /sys/class/drm/card*/device; do
-      if [ -d "$card/driver/module/drivers/pci:amdgpu" ]; then
+      if [ "$(cat "$card/device" 2>/dev/null)" = 0x744c ]; then
         echo auto > "$card/power_dpm_force_performance_level"
         sleep 0.5
         echo high > "$card/power_dpm_force_performance_level"
@@ -42,12 +43,6 @@
       mode = "e";
     };
   };
-
-  # Optional: Additional AMD GPU optimizations
-  boot.kernelParams = [
-    # Uncomment if needed for better performance
-    # "amdgpu.ppfeaturemask=0xffffffff"
-  ];
 
   # Enable OpenGL
   hardware.graphics = {

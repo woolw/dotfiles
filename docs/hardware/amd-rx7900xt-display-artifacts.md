@@ -1,8 +1,8 @@
 # AMD Radeon RX 7900 XT - Display Artifacts at High Refresh Rates
 
-**Status**: SOLVED
+**Status**: WORKAROUND (desktop and video solved; artifacts in games still being troubleshot, capped at 120Hz)
 **Date Documented**: 2026-01-17
-**Last Updated**: 2026-01-19
+**Last Updated**: 2026-12-01
 **Affected System**: NixOS Desktop
 
 ---
@@ -20,20 +20,13 @@ Aggressive power management in the amdgpu driver keeps memory clocks too low dur
 Force high performance power state via udev rule and resume hook in `modules/amd-gpu.nix`:
 
 ```nix
-# Udev rule applies on boot when device is detected
+# Udev rule applies on boot when device is detected (0x744c = RX 7900 XT)
 services.udev.extraRules = ''
-  KERNEL=="card1", SUBSYSTEM=="drm", DRIVERS=="amdgpu",
-  ATTR{device/power_dpm_force_performance_level}="high"
+  KERNEL=="card[0-9]*", SUBSYSTEM=="drm", DRIVERS=="amdgpu", ATTRS{device}=="0x744c", ATTR{device/power_dpm_force_performance_level}="high"
 '';
 
-# Re-apply after resume from suspend/hibernation
-# Toggle to "auto" first to force driver to re-apply "high" state
-powerManagement.resumeCommands = ''
-  sleep 1
-  echo auto > /sys/class/drm/card1/device/power_dpm_force_performance_level
-  sleep 0.5
-  echo high > /sys/class/drm/card1/device/power_dpm_force_performance_level
-'';
+# Re-apply after resume from suspend/hibernation: see modules/amd-gpu.nix
+# (toggles through "auto" so the driver re-applies "high")
 ```
 
 ### Why the resume hook?
@@ -72,7 +65,7 @@ cat /sys/class/drm/card1/device/pp_dpm_mclk
 - **Device**: `0000:03:00.0` AMD Radeon RX 7900 XT (20GB VRAM, Navi 31)
 - **Driver**: amdgpu (Mesa 25.2.6, LLVM 21.1.2, DRM 3.64)
 - **Kernel**: 6.18.1 (linuxPackages_latest)
-- **Monitor**: MSI MAG 321CUPDE (4K@144Hz via DisplayPort)
+- **Monitor**: MSI MAG321UP (4K, native 165Hz via DisplayPort); first seen at 4K@144Hz
 - **Connection**: DP-1 on card1
 
 ## Related Links
