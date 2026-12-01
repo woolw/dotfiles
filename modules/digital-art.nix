@@ -10,7 +10,6 @@
     krita
     gimp
     inkscape
-    mypaint
     # ROCm build so Cycles can render on the RX 7900 XT via HIP
     pkgsRocm.blender
     material-maker # procedural PBR materials
