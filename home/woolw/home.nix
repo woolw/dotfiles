@@ -37,11 +37,6 @@ in
       IdentityFile = "~/.ssh/nixos_ed25519";
       IdentitiesOnly = true;
     };
-    settings."git.woolw.dev" = {
-      IdentityFile = "~/.ssh/nixos_ed25519";
-      IdentitiesOnly = true;
-      Port = 2222;
-    };
   };
 
   programs.git.settings.user.signingkey = "~/.ssh/nixos_ed25519.pub";

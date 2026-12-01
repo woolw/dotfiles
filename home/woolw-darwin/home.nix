@@ -18,11 +18,6 @@
       IdentityFile = "~/.ssh/darwin_ed25519";
       IdentitiesOnly = true;
     };
-    settings."git.woolw.dev" = {
-      IdentityFile = "~/.ssh/darwin_ed25519";
-      IdentitiesOnly = true;
-      Port = 2222;
-    };
   };
 
   programs.git.settings.user.signingkey = "~/.ssh/darwin_ed25519.pub";
