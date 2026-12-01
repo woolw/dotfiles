@@ -140,6 +140,15 @@
     };
   };
 
+  # Keep audio running across a switch; updates apply at the next login.
+  # Restarting also recreates the sockets, and running Flatpaks (Brave) keep
+  # the old one in their sandbox: no sound until the app is restarted.
+  systemd.user.services = {
+    pipewire.restartIfChanged = false;
+    pipewire-pulse.restartIfChanged = false;
+    wireplumber.restartIfChanged = false;
+  };
+
   # Printing
   services.printing.enable = true;
 
