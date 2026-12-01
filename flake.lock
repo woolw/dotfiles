@@ -9,15 +9,15 @@
       "locked": {
         "lastModified": 1792865474,
         "narHash": "sha256-BVWki62enxCYW/jj6Owy66q39oFORlDFkcWF9EquLGw=",
-        "ref": "refs/heads/master",
+        "owner": "woolw",
+        "repo": "ani-cli",
         "rev": "50181ad88057d35e4df81379adebbd9bd3c49672",
-        "revCount": 810,
-        "type": "git",
-        "url": "https://git.woolw.dev/woolw/ani-cli.git"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://git.woolw.dev/woolw/ani-cli.git"
+        "owner": "woolw",
+        "repo": "ani-cli",
+        "type": "github"
       }
     },
     "brew-src": {
@@ -172,15 +172,15 @@
       "locked": {
         "lastModified": 1795551486,
         "narHash": "sha256-ptgE9rxSm4HA6jU64cNqI51A9tcmpo+aylFVS4EU6Ro=",
-        "ref": "refs/heads/main",
+        "owner": "woolw",
+        "repo": "syncplay-rs",
         "rev": "e030cef99958a6ef78a05b6ebeb9a1385899990a",
-        "revCount": 20,
-        "type": "git",
-        "url": "https://git.woolw.dev/woolw/syncplay-rs.git"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://git.woolw.dev/woolw/syncplay-rs.git"
+        "owner": "woolw",
+        "repo": "syncplay-rs",
+        "type": "github"
       }
     }
   },

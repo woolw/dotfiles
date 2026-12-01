@@ -90,5 +90,6 @@
     ripgrep
     fd
     gitui # git TUI
+    gh # GitHub CLI
   ];
 }

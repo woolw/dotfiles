@@ -33,6 +33,10 @@ in
 
   programs.ssh = {
     enableDefaultConfig = false;
+    settings."github.com" = {
+      IdentityFile = "~/.ssh/nixos_ed25519";
+      IdentitiesOnly = true;
+    };
     settings."git.woolw.dev" = {
       IdentityFile = "~/.ssh/nixos_ed25519";
       IdentitiesOnly = true;

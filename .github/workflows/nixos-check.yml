@@ -1,0 +1,55 @@
+name: Nix Configuration Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-nixos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: accept-flake-config = true
+
+      - name: Build NixOS configuration
+        run: nix build .#nixosConfigurations.nixos.config.system.build.toplevel --dry-run
+
+      - name: Check flake formatting
+        run: nix run nixpkgs#nixfmt-tree -- --fail-on-change .
+        continue-on-error: true
+
+  check-darwin:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: accept-flake-config = true
+
+      - name: Build darwin configuration
+        run: nix build .#darwinConfigurations.darwin.system --dry-run
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+
+      - name: statix
+        run: nix run nixpkgs#statix -- check .
+        continue-on-error: true
+
+      - name: deadnix
+        run: nix run nixpkgs#deadnix -- --fail .
+        continue-on-error: true

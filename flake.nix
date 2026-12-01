@@ -37,13 +37,13 @@
 
     # my ani-cli fork/patches
     ani-cli-woolw = {
-      url = "git+https://git.woolw.dev/woolw/ani-cli.git";
+      url = "github:woolw/ani-cli";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # my Rust Syncplay client (ani-cli's -s uses it)
     syncplay-rs = {
-      url = "git+https://git.woolw.dev/woolw/syncplay-rs.git";
+      url = "github:woolw/syncplay-rs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

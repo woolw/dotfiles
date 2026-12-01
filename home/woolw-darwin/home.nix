@@ -14,6 +14,10 @@
 
   programs.ssh = {
     enableDefaultConfig = false;
+    settings."github.com" = {
+      IdentityFile = "~/.ssh/darwin_ed25519";
+      IdentitiesOnly = true;
+    };
     settings."git.woolw.dev" = {
       IdentityFile = "~/.ssh/darwin_ed25519";
       IdentitiesOnly = true;
