@@ -20,8 +20,6 @@
       gpg.ssh.allowedSignersFile = "~/.config/git/allowed_signers";
       # Additional git settings
       fetch.prune = true;
-      core.longpaths = true;
-      core.ignorecase = false;
       core.autocrlf = false;
       core.eol = "lf";
     };
@@ -60,6 +58,12 @@
 
     # mpv configuration
     "mpv/mpv.conf".source = ../../mpv/mpv.conf;
+
+    # Keys that sign my commits, one per machine (git log --show-signature)
+    "git/allowed_signers".text = ''
+      git@woolw.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeWdDMgrleosabhUYRqpfRIQO+0WLRpH7Ks/9Wa8S8b nixos
+      git@woolw.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA3/4FacAUmrDnJQF+rGZ0l+lVSTUhcG6uN3IoURC3Ok darwin
+    '';
 
     # gitui theme
     "gitui/theme.ron".source = ../../gitui/theme.ron;

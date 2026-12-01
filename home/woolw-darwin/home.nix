@@ -1,7 +1,4 @@
-{
-  lib,
-  ...
-}:
+{ ... }:
 
 {
   imports = [ ../shared ];
@@ -21,13 +18,6 @@
   };
 
   programs.git.settings.user.signingkey = "~/.ssh/darwin_ed25519.pub";
-
-  home.activation.updateAllowedSigners = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mkdir -p ~/.config/git
-    if [ -f ~/.ssh/darwin_ed25519.pub ]; then
-      echo "git@woolw.dev $(cat ~/.ssh/darwin_ed25519.pub)" > ~/.config/git/allowed_signers
-    fi
-  '';
 
   # Wallpapers symlink
   home.file."Pictures/Wallpapers".source = ../../wallpapers;
