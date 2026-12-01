@@ -12,13 +12,13 @@
 
     # nix-darwin for macOS system management
     nix-darwin = {
-      url = "github:LnL7/nix-darwin";
+      url = "github:nix-darwin/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # nix-homebrew for declarative Homebrew management
     nix-homebrew = {
-      url = "github:zhaofengli-wip/nix-homebrew";
+      url = "github:zhaofengli/nix-homebrew";
       inputs.brew-src.follows = "brew-src";
     };
 
