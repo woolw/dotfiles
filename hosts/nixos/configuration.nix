@@ -165,10 +165,13 @@
       "networkmanager"
       "wheel"
       "input"
-      "plugdev"
+      "gamemode" # lets gamemoded use its polkit rules
     ];
     shell = pkgs.zsh;
   };
+
+  # keyd drops to this group; the module does not create it
+  users.groups.keyd = { };
 
   # macOS-style Super+key → Ctrl+key for copy/paste/etc.
   services.keyd = {
@@ -191,7 +194,6 @@
           w = "C-w";
           x = "C-x";
           z = "C-z";
-          "shift+z" = "C-S-z";
         };
       };
     };
@@ -212,16 +214,11 @@
   ];
   # Brave was removed from nixpkgs (2026-11, no committer maintainers)
   services.flatpak.packages = [ "com.brave.Browser" ];
-  xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
   xdg.portal.enable = true;
 
   # Programs
   programs.git.enable = true;
   programs.zsh.enable = true;
-  programs.direnv = {
-    enable = true;
-    nix-direnv.enable = true;
-  };
 
   # Enable nix-ld for running dynamically linked binaries (LSPs/tools Zed downloads)
   programs.nix-ld.enable = true;
