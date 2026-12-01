@@ -170,9 +170,6 @@
     shell = pkgs.zsh;
   };
 
-  # keyd drops to this group; the module does not create it
-  users.groups.keyd = { };
-
   # macOS-style Super+key → Ctrl+key for copy/paste/etc.
   services.keyd = {
     enable = true;
