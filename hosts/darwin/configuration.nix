@@ -45,7 +45,6 @@
     casks = [
       "brave-browser"
       "claude-code"
-      "element"
       "font-jetbrains-mono-nerd-font"
       "gimp"
       "hot"
@@ -53,7 +52,6 @@
       "protonvpn"
       "signal"
       "steam"
-      "tailscale-app"
       "xppen-pentablet"
       "zed"
       "wezterm"

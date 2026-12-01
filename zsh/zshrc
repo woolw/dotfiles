@@ -105,8 +105,6 @@ case "$OSTYPE" in
     alias nixos-uefi='systemctl reboot --firmware-setup'
     # One-shot reboot into the Windows dual-boot (systemd-boot auto-detected entry)
     alias reboot-windows='systemctl reboot --boot-loader-entry=auto-windows'
-    alias tailscale-on='sudo systemctl start tailscaled && sudo tailscale up'
-    alias tailscale-off='sudo tailscale down; sudo systemctl stop tailscaled'
     ;;
   darwin*)
     alias ls='ls -G -h'

@@ -188,13 +188,7 @@
     };
   };
 
-  # Tailscale — installed but not autostarted; only used occasionally to SSH
-  # into the VPS, so no reason to make every boot wait on it. Start on demand
-  # with `tailscale-on` (see zsh/zshrc).
-  services.tailscale.enable = true;
-  systemd.services.tailscaled.wantedBy = lib.mkForce [ ];
-
-  # KWallet auto-unlock on login (Brave, Element and yt-dlp's cookie access use it)
+  # KWallet auto-unlock on login (Brave and yt-dlp's cookie access use it)
   security.pam.services.sddm.kwallet.enable = true;
   security.pam.services.login.kwallet.enable = true;
 
@@ -236,7 +230,6 @@
 
     # Browsers & Communication (Brave is a Flatpak, see services.flatpak.packages)
     discord
-    element-desktop
     signal-desktop
 
     # Development & Editors
