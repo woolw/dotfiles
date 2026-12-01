@@ -22,4 +22,8 @@
   # penalty — Steam/Proton games trip this constantly (journal showed
   # thousands of traps), causing hitches/freezes. SteamOS ships 0 as well.
   boot.kernel.sysctl."kernel.split_lock_mitigate" = 0;
+
+  # In-kernel Windows sync primitives for Wine/Proton. Nothing autoloads the
+  # module, so /dev/ntsync is missing and Proton silently falls back to fsync.
+  boot.kernelModules = [ "ntsync" ];
 }
