@@ -297,5 +297,6 @@ in
   # NixOS-specific packages
   home.packages = with pkgs; [
     nixos-icons
+    wl-clipboard # wl-copy/wl-paste, for terminal programs
   ];
 }
