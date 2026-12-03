@@ -3,6 +3,9 @@
 { pkgs, ... }:
 
 {
+  # Neovim: editor, plugins and config (reusable, see the module header)
+  imports = [ ../modules/neovim.nix ];
+
   # Git configuration
   programs.git = {
     enable = true;
@@ -53,9 +56,6 @@
     # WezTerm configuration (pure Lua config)
     "wezterm/wezterm.lua".source = ../../wezterm/wezterm.lua;
 
-    # Helix configuration (pure TOML config)
-    "helix".source = ../../helix;
-
     # mpv configuration
     "mpv/mpv.conf".source = ../../mpv/mpv.conf;
 
@@ -77,19 +77,18 @@
 
   # Cross-platform packages
   home.packages = with pkgs; [
-    # Helix + the language servers/formatters it uses (see helix/languages.toml)
-    helix
+    # Global language servers/formatters for common file types; Neovim enables
+    # whatever is on PATH, and project-specific ones come from each project's
+    # devShell
     nil # Nix
     nixfmt
     statix # Nix linter (also run in CI)
     deadnix # finds unused Nix code (also run in CI)
     lua-language-server
     stylua
-    typescript-language-server
-    vscode-langservers-extracted # HTML/CSS/JSON
-    prettier
-    rust-analyzer
-    sqls
+    vscode-langservers-extracted # JSON, HTML, CSS (servers also format)
+    yaml-language-server
+    taplo # TOML
 
     ripgrep
     fd

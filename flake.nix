@@ -52,6 +52,9 @@
       ...
     }@inputs:
     {
+      # Reusable Home Manager modules (e.g. `inputs.dotfiles.homeModules.neovim`)
+      homeModules.neovim = ./home/modules/neovim.nix;
+
       nixosConfigurations = {
         nixos = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
