@@ -67,6 +67,14 @@
 
     # gitui theme
     "gitui/theme.ron".source = ../../gitui/theme.ron;
+
+    # Global stylua style, used when a project has no stylua.toml of its own
+    # (stylua checks ~/.config/stylua on macOS too)
+    "stylua/stylua.toml".text = ''
+      indent_type = "Spaces"
+      indent_width = 2
+      column_width = 120
+    '';
   };
 
   # ~/code — scaffolding script for new projects (git + direnv-managed flake devShell)
