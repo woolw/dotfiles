@@ -55,7 +55,6 @@
       "signal"
       "steam"
       "xppen-pentablet"
-      "zed"
       "wezterm"
     ];
     brews = [

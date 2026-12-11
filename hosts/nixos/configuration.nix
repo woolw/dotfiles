@@ -220,14 +220,17 @@
   ];
   # Brave was removed from nixpkgs (2026-11, no committer maintainers)
   services.flatpak.packages = [ "com.brave.Browser" ];
+  # Flatpaks update on their own, unlike the rest of the system: Brave is the
+  # biggest attack surface here and ships security fixes often.
+  services.flatpak.update.auto = {
+    enable = true;
+    onCalendar = "daily";
+  };
   xdg.portal.enable = true;
 
   # Programs
   programs.git.enable = true;
   programs.fish.enable = true;
-
-  # Enable nix-ld for running dynamically linked binaries (LSPs/tools Zed downloads)
-  programs.nix-ld.enable = true;
 
   # System packages
   environment.systemPackages = with pkgs; [
@@ -246,7 +249,6 @@
 
     # Development & Editors
     wezterm
-    zed-editor
     claude-code
 
     # Media
