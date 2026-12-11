@@ -53,6 +53,15 @@
   networking.networkmanager.enable = true;
   boot.kernelModules = [ "rtw89_8852ce" ];
 
+  # RTL8852CE firmware fails to wake from its low-power states ("failed to
+  # leave lps state", "SER catches error"), stalling traffic for ~300 ms every
+  # few seconds. Keep the card and its PCIe link out of power saving.
+  boot.extraModprobeConfig = ''
+    options rtw89_core disable_ps_mode=Y
+    options rtw89_pci disable_aspm_l1=Y disable_aspm_l1ss=Y disable_clkreq=Y
+  '';
+  networking.networkmanager.wifi.powersave = false;
+
   # Locale
   time.timeZone = "Europe/Berlin";
   i18n.defaultLocale = "en_US.UTF-8";
