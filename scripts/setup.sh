@@ -9,9 +9,9 @@
 # no state of its own: every run checks the machine and shows what's done,
 # then offers the next step that it can do.
 #
-# Steps it can run so far: prepare the disk, mount the filesystems, enroll the
-# Secure Boot keys (firmware in setup mode), TPM unlock with a recovery key.
-# For the rest it says what to do.
+# It runs every step itself (disk, mount, install, dotfiles and password,
+# Secure Boot keys, TPM unlock) except what only the user can do, like firmware
+# settings; for those it says exactly what to do.
 #
 # For automated runs (the VM test in checks.x86_64-linux.setup), every prompt
 # can be answered from the environment instead:
@@ -21,13 +21,16 @@
 #   SETUP_ESP         existing mode: the EFI partition to reuse
 #   SETUP_ROOT        existing mode: the partition to format as root
 #   SETUP_PASSPHRASE  disk passphrase (default: generated and shown once)
+#   SETUP_HOST        the flake host to install
+#   SETUP_REPO        where to clone the dotfiles from (default: from SETUP_FLAKE)
+#   SETUP_USER        the user that gets the dotfiles, if the host has several
+#   SETUP_USER_PASSWORD  login password for that user
 #   SETUP_YES=1       answer yes to every confirmation
 #   SETUP_EFIVARS     where to read the firmware variables (testing)
 
 LUKS_LABEL=cryptroot
 ROOT_LABEL=nixos-root
 ESP_LABEL=NIXBOOT
-USER_NAME=woolw
 FLAKE=${SETUP_FLAKE:-github:woolw/dotfiles}
 ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 MIN_ESP_MB=500 # Lanzaboote keeps a signed file per generation on it
@@ -37,6 +40,23 @@ case ${1:-} in
 --check) check_only=true ;;
 --step) only_step=${2:?--step needs a step name, e.g. tpm} ;;
 esac
+
+# Where the dotfiles are cloned from (HTTPS, works without keys) and pushed to
+# (SSH), and their folder name in the user's home: all derived from $FLAKE.
+case $FLAKE in
+github:*)
+  repo_slug=${FLAKE#github:}
+  repo_slug=${repo_slug%%[?#]*}
+  REPO_URL=https://github.com/$repo_slug
+  REPO_PUSH=git@github.com:$repo_slug.git
+  ;;
+*)
+  REPO_URL=$FLAKE
+  REPO_PUSH=
+  ;;
+esac
+REPO_URL=${SETUP_REPO:-$REPO_URL}
+REPO_DIR=$(basename "${REPO_URL%/}" .git)
 
 # --- Environment -------------------------------------------------------------
 
@@ -50,13 +70,11 @@ if [[ $phase == installer ]]; then
   target=/mnt
   # Everything on the installer is root's work; its sudo needs no password.
   if ((EUID != 0)); then
-    exec sudo --preserve-env=SETUP_FLAKE,SETUP_PHASE,SETUP_MODE,SETUP_DISK,SETUP_ESP,SETUP_ROOT,SETUP_PASSPHRASE,SETUP_YES \
+    exec sudo --preserve-env=SETUP_FLAKE,SETUP_PHASE,SETUP_MODE,SETUP_DISK,SETUP_ESP,SETUP_ROOT,SETUP_PASSPHRASE,SETUP_HOST,SETUP_REPO,SETUP_USER,SETUP_USER_PASSWORD,SETUP_YES,SETUP_EFIVARS \
       "$0" "$@"
   fi
-  home=$target/home/$USER_NAME
 else
   target=/
-  home=$HOME
 fi
 
 as_root() { if ((EUID == 0)); then "$@"; else sudo "$@"; fi; }
@@ -95,6 +113,12 @@ die() {
   exit 1
 }
 
+# need_tty <question> <env var>: stop instead of waiting forever on a prompt
+# nobody can answer (an unattended run with an answer missing).
+need_tty() {
+  [[ -t 0 ]] || die "No terminal to ask: $1. Set $2 to answer it."
+}
+
 # pick <env var> <header> <label::value>...: prints the chosen value. The env
 # var, when set, answers instead.
 pick() {
@@ -105,12 +129,24 @@ pick() {
     return
   fi
   (($# > 0)) || die "Nothing to choose from: $header"
+  need_tty "$header" "$env"
   gum choose --header "$header" --label-delimiter "::" "$@"
 }
 
 confirm() {
   [[ ${SETUP_YES:-} == 1 ]] && return 0
+  need_tty "$*" SETUP_YES=1
   gum confirm "$@"
+}
+
+# ask_secret <env var> <header>: a hidden answer, from the env var if set
+ask_secret() {
+  if [[ -n ${!1:-} ]]; then
+    echo "${!1}"
+    return
+  fi
+  need_tty "$2" "$1"
+  gum input --password --header "$2"
 }
 
 # confirm_typed <word> <message>: the user must type <word> to go on.
@@ -118,6 +154,7 @@ confirm_typed() {
   local word=$1 typed
   warn --bold "$2"
   [[ ${SETUP_YES:-} == 1 ]] && return 0
+  need_tty "type $word to continue" SETUP_YES=1
   typed=$(gum input --placeholder "type $word to continue")
   [[ $typed == "$word" ]] || die "Cancelled: \"$typed\" isn't \"$word\"."
 }
@@ -191,16 +228,52 @@ check_installed() {
   fi
 }
 
+# The login user: on an installed system whoever runs this; on the installer
+# the installed system's only normal user (uid 1000-59999), or SETUP_USER.
+# Prints "?" when there are several, and fails when there's none yet.
+login_user() {
+  local users
+  if [[ $phase == installed ]]; then
+    id -un
+    return
+  fi
+  if [[ -n ${SETUP_USER:-} ]]; then
+    echo "$SETUP_USER"
+    return
+  fi
+  users=$(awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' "$target/etc/passwd" 2>/dev/null)
+  [[ -n $users ]] || return 1
+  if [[ $users == *$'\n'* ]]; then echo "?"; else echo "$users"; fi
+}
+
+# user_home <user>: the user's home folder, under $target on the installer
+user_home() {
+  if [[ $phase == installed ]]; then
+    echo "$HOME"
+  else
+    echo "$target$(awk -F: -v u="$1" '$1 == u { print $6 }' "$target/etc/passwd")"
+  fi
+}
+
+# A usable password hash starts with $; "!" or "*" means none is set
+has_password() { [[ $(awk -F: -v u="$1" '$1 == u { print $2 }' "$target/etc/shadow" 2>/dev/null) == \$* ]]; }
+
 check_user() {
-  local missing=()
-  [[ -e $home/dotfiles/.git ]] || missing+=("dotfiles repo in home")
+  local missing=() user
+  user=$(login_user) || {
+    echo "todo|no login user yet (comes with the install)"
+    return
+  }
+  [[ $user != "?" ]] || {
+    echo "unknown|several users in the installed system: set SETUP_USER"
+    return
+  }
+  [[ -e $(user_home "$user")/$REPO_DIR/.git ]] || missing+=("$REPO_DIR repo in ~$user")
   if [[ $phase == installer ]]; then
-    # A usable password hash starts with $; "!" or "*" means none set
-    [[ $(awk -F: -v u="$USER_NAME" '$1 == u { print $2 }' "$target/etc/shadow" 2>/dev/null) == \$* ]] ||
-      missing+=("password for $USER_NAME")
+    has_password "$user" || missing+=("password for $user")
   fi
   if ((${#missing[@]} == 0)); then
-    echo "done|dotfiles repo in home"
+    echo "done|$REPO_DIR repo in ~$user"
   else
     echo "todo|missing: $(join "${missing[@]}")"
   fi
@@ -311,7 +384,7 @@ do_tpm() {
   local luks slots key
   luks=$(label_dev "$LUKS_LABEL") || die "No partition labeled $LUKS_LABEL."
   slots=$(luks_slots "$luks")
-  passphrase=${SETUP_PASSPHRASE:-$(gum input --password --header "Disk passphrase (to authorize the new unlock methods)")}
+  passphrase=$(ask_secret SETUP_PASSPHRASE "Disk passphrase (to authorize the new unlock methods)")
 
   if ! grep -qx recovery <<<"$slots"; then
     say "Creating a recovery key…"
@@ -347,6 +420,7 @@ show_once() {
     echo "$title: $secret"
     return
   fi
+  need_tty "confirm you saved: $title" SETUP_YES=1
   while true; do
     clear
     gum style --border double --padding "1 4" --margin 1 --bold \
@@ -464,7 +538,7 @@ do_mounted() {
   if [[ ! -e /dev/mapper/cryptroot ]]; then
     luks=$(label_dev "$LUKS_LABEL") || die "No partition labeled $LUKS_LABEL."
     if [[ -z ${passphrase:-} ]]; then
-      passphrase=${SETUP_PASSPHRASE:-$(gum input --password --header "Disk passphrase for ${luks#/dev/}")}
+      passphrase=$(ask_secret SETUP_PASSPHRASE "Disk passphrase for ${luks#/dev/}")
     fi
     printf '%s' "$passphrase" | cryptsetup open --key-file=- "$luks" cryptroot
     udevadm settle
@@ -479,10 +553,88 @@ do_mounted() {
   fi
 }
 
+# --- Step: install NixOS -----------------------------------------------------
+
+nix_() { nix --extra-experimental-features "nix-command flakes" "$@"; }
+
+do_installed() {
+  local host hosts=() h sbctl_dir=$target/var/lib/sbctl
+  host=${SETUP_HOST:-}
+  if [[ -z $host ]]; then
+    local listed
+    listed=$(nix_ eval --json "$FLAKE#nixosConfigurations" --apply builtins.attrNames) ||
+      die "Couldn't list the hosts in $FLAKE (network?)."
+    while read -r h; do hosts+=("$h::$h"); done < <(jq -r '.[]' <<<"$listed")
+    host=$(pick SETUP_HOST "Which host is this machine?" "${hosts[@]}" \
+      "A new host, not in the flake yet::new")
+  fi
+
+  if [[ $host == new ]]; then
+    nixos-generate-config --root "$target" --no-filesystems >/dev/null
+    your_turn "Add this machine to the flake" \
+      "Its hardware config is in $target/etc/nixos/hardware-configuration.nix." \
+      "  1. Copy it to hosts/<name>/ in the dotfiles repo, next to a configuration.nix" \
+      "     (see hosts/nixos/ for one; disks come from modules/disk-layout.nix)." \
+      "  2. Add nixosConfigurations.<name> to flake.nix with modules/disk-layout.nix," \
+      "     modules/secure-boot.nix and the lanzaboote module, and push." \
+      "" \
+      "$AGAIN"
+    exit 0
+  fi
+
+  # Lanzaboote signs the boot files during the install, so the keys must
+  # exist inside the new system first. Enrolling them into the firmware is
+  # the Secure Boot step, after the first boot.
+  if [[ ! -e $sbctl_dir/GUID ]]; then
+    say "Creating Secure Boot keys in $sbctl_dir…"
+    mkdir -p "$sbctl_dir"
+    sbctl create-keys --disable-landlock -d "$sbctl_dir/GUID" -e "$sbctl_dir/keys" >/dev/null
+  fi
+
+  say "Installing $host from $FLAKE (downloads and builds; this takes a while)…"
+  nixos-install --root "$target" --flake "$FLAKE#$host" --no-root-password
+}
+
+# --- Step: dotfiles and password ---------------------------------------------
+
+do_user() {
+  local user dir owner pw again
+  user=$(login_user) || die "No login user in the installed system."
+  [[ $user != "?" ]] || die "Several users in the installed system: set SETUP_USER to the one that gets the dotfiles."
+  dir=$(user_home "$user")/$REPO_DIR
+
+  if [[ ! -e $dir/.git ]]; then
+    say "Cloning $REPO_URL into $dir…"
+    git clone --quiet "$REPO_URL" "$dir"
+    # Fetches over HTTPS work right away; pushes need the SSH key anyway
+    [[ -z $REPO_PUSH ]] || git -C "$dir" remote set-url --push origin "$REPO_PUSH"
+    if [[ $phase == installer ]]; then
+      owner=$(awk -F: -v u="$user" '$1 == u { print $3 ":" $4 }' "$target/etc/passwd")
+      chown -R "$owner" "$dir"
+    fi
+  fi
+
+  [[ $phase == installer ]] || return 0
+  has_password "$user" && return 0
+  if [[ -n ${SETUP_USER_PASSWORD:-} ]]; then
+    pw=$SETUP_USER_PASSWORD
+  else
+    need_tty "login password for $user" SETUP_USER_PASSWORD
+    while true; do
+      pw=$(gum input --password --header "Login password for $user")
+      again=$(gum input --password --header "The same password again")
+      [[ -n $pw && $pw == "$again" ]] && break
+      warn "Empty or not the same; try again."
+    done
+  fi
+  # chpasswd reads "user:password" from stdin, so it never shows in ps
+  printf '%s:%s\n' "$user" "$pw" | nixos-enter --root "$target" -c chpasswd >/dev/null
+}
+
 # --- Your turn: steps only the user can do -----------------------------------
 # howto_<step> prints the instructions, one line per argument to your_turn.
 
-AGAIN="Then run this again: nix run github:woolw/dotfiles#setup"
+AGAIN="Then run this again: nix run $FLAKE#setup"
 
 your_turn() {
   local title=$1
@@ -490,20 +642,6 @@ your_turn() {
   echo
   gum style --border rounded --border-foreground 4 --padding "0 1" \
     "$(gum style --bold --foreground 4 "Your turn: $title")" "" "$@"
-}
-
-howto_installed() {
-  your_turn "Install NixOS" \
-    "The script can't do this step yet. Until it can:" \
-    "  sudo nixos-install --flake $FLAKE#<host> --no-root-passwd" \
-    "Secure Boot keys must exist first; this is what the next version automates."
-}
-
-howto_user() {
-  your_turn "Dotfiles and password" \
-    "The script can't do this step yet. Until it can:" \
-    "  sudo nixos-enter --root /mnt -c 'passwd $USER_NAME'" \
-    "  sudo git clone https://github.com/woolw/dotfiles /mnt/home/$USER_NAME/dotfiles"
 }
 
 howto_secure_boot() {
@@ -560,9 +698,11 @@ checklist() {
   done
 }
 
-# Runs the next step if the script can do it; otherwise tells the user what to
-# do and stops. Returns 1 when there is nothing to run.
-advance() {
+# Picks what happens after the checklist and sets $run to the step to run
+# now, or leaves it empty to stop: everything done, an unknown state, a step
+# that's the user's (they get instructions), or they said no.
+decide() {
+  run=
   if [[ -z $next ]]; then
     echo
     if [[ $phase == installer ]]; then
@@ -570,13 +710,13 @@ advance() {
     else
       gum style --foreground 2 --bold "All done: this host is fully set up."
     fi
-    return 1
+    return
   fi
   if [[ $next_status == unknown ]]; then
     your_turn "$next_title" \
       "This couldn't be checked: $next_detail" \
-      "Fix that first, then run this again: nix run github:woolw/dotfiles#setup"
-    return 1
+      "Fix that first, then run this again: nix run $FLAKE#setup"
+    return
   fi
   # The script runs a step when it has an action for it (do_<step>) and the
   # machine is in a state it can act on (ready_<step>, when defined);
@@ -584,19 +724,21 @@ advance() {
   if ! declare -F "do_$next" >/dev/null ||
     { declare -F "ready_$next" >/dev/null && ! "ready_$next"; }; then
     "howto_$next"
-    return 1
+    return
   fi
-  $check_only && {
+  if $check_only; then
     echo
     say --faint "Next: $next_title. Run without --check to do it."
-    return 1
-  }
+    return
+  fi
   echo
-  confirm "Next: $next_title. Run it now?" || return 1
-  "do_$next"
-  echo
+  confirm "Next: $next_title. Run it now?" || return 0
+  run=$next
 }
 
+# Steps run as plain commands, never inside a condition (if, ||, a loop's
+# test): bash switches errexit off there, and a failed command in the middle
+# of a step must stop the script, not carry on to the next command.
 if [[ -n $only_step ]]; then
   declare -F "do_$only_step" >/dev/null || die "No step named \"$only_step\" that the script can run."
   IFS='|' read -r status detail <<<"$("check_$only_step")"
@@ -605,7 +747,10 @@ if [[ -n $only_step ]]; then
   exit
 fi
 
-checklist
-while advance; do
+while true; do
   checklist
+  decide
+  [[ -n $run ]] || break
+  "do_$run"
+  echo
 done

@@ -5,6 +5,7 @@
   dosfstools,
   e2fsprogs,
   cryptsetup,
+  git,
 }:
 
 # VM test for scripts/setup.sh's disk steps, on throwaway virtual disks:
@@ -23,6 +24,7 @@ let
       dosfstools
       e2fsprogs
       cryptsetup
+      git
     ];
   };
 in
@@ -63,11 +65,19 @@ testers.runNixOSTest {
 
     with subtest("whole disk: erase, partition, encrypt, mount"):
         whole.wait_for_unit("multi-user.target")
-        out = whole.succeed(f"{ENV} SETUP_MODE=whole SETUP_DISK=/dev/vdb setup")
+        whole.succeed(f"{ENV} SETUP_MODE=whole SETUP_DISK=/dev/vdb setup --step disk >&2")
+        whole.succeed(f"{ENV} setup --step mounted >&2")
         assert_prepared(whole)
-        # The next step isn't automated yet, so it hands over with instructions
-        assert "Your turn: Install NixOS" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
         whole.succeed('test "$(lsblk -dno PARTLABEL /dev/vdb1)" = NIXBOOT')
+
+    with subtest("unattended: a missing answer stops the script instead of hanging"):
+        # No terminal (</dev/null), as in an unattended run. Next is the
+        # install: no SETUP_YES for its confirmation...
+        out = whole.fail("SETUP_PHASE=installer SETUP_FLAKE=/nonexistent timeout 60 setup </dev/null 2>&1")
+        assert "No terminal to ask" in out and "SETUP_YES" in out, out
+        # ...and no SETUP_HOST, with no flake to list hosts from
+        out = whole.fail(f"{ENV} timeout 60 setup </dev/null 2>&1")
+        assert "Couldn't list the hosts" in out, out
 
     with subtest("whole disk: the passphrase unlocks it"):
         whole.succeed("umount /mnt/boot /mnt && cryptsetup close cryptroot")
@@ -77,9 +87,59 @@ testers.runNixOSTest {
     with subtest("whole disk: a rerun only unlocks and mounts again"):
         # Closed and unmounted by the previous subtest
         table = whole.succeed("sfdisk -d /dev/vdb")
-        whole.succeed(f"{ENV} setup >&2")
+        whole.succeed(f"{ENV} setup --step mounted >&2")
         assert_prepared(whole)
         assert whole.succeed("sfdisk -d /dev/vdb") == table, "rerun changed the partition table"
+
+    with subtest("install, dotfiles and password (nixos-install and nixos-enter stubbed)"):
+        # A real install would pull a whole system into the VM. The stubs
+        # record their calls and leave what a finished install leaves.
+        whole.succeed(
+            "mkdir -p /stub",
+            "cat > /stub/nixos-install <<'EOF'\n"
+            "#!/bin/sh\n"
+            'echo "$@" > /tmp/install-args\n'
+            "test -e /mnt/var/lib/sbctl/keys/db/db.pem || { echo 'no keys before install' >&2; exit 1; }\n"
+            "mkdir -p /mnt/etc /mnt/nix/var/nix/profiles /mnt/home/tester\n"
+            "touch /mnt/etc/NIXOS /mnt/nix/var/nix/profiles/system\n"
+            "echo 'tester:x:1000:100::/home/tester:/bin/sh' > /mnt/etc/passwd\n"
+            "echo 'tester:!:1::::::' > /mnt/etc/shadow\n"
+            "EOF",
+            "cat > /stub/nixos-enter <<'EOF'\n"
+            "#!/bin/sh\n"
+            "cat > /tmp/chpasswd\n"
+            "sed -i 's/^tester:!:/tester:$6$stub:/' /mnt/etc/shadow\n"
+            "EOF",
+            "chmod +x /stub/*",
+            # A local stand-in for the dotfiles repo on GitHub
+            "git init -q --bare -b main /srv/dotfiles.git",
+            "git init -q /tmp/src && cd /tmp/src && echo hi > README && git add README"
+            " && git -c user.name=t -c user.email=t@t commit -qm init && git push -q /srv/dotfiles.git HEAD:main",
+        )
+        out = whole.succeed(
+            f"PATH=/stub:$PATH {ENV} SETUP_HOST=testhost SETUP_REPO=/srv/dotfiles.git"
+            " SETUP_USER_PASSWORD=hunter2 setup"
+        )
+        args = whole.succeed("cat /tmp/install-args")
+        assert "--root /mnt --flake /nonexistent#testhost --no-root-password" in args, args
+        whole.succeed("test -s /mnt/var/lib/sbctl/GUID")
+        whole.succeed("test -e /mnt/home/tester/dotfiles/README")
+        whole.succeed('test "$(stat -c %u /mnt/home/tester/dotfiles/README)" = 1000')
+        assert whole.succeed("cat /tmp/chpasswd").strip() == "tester:hunter2"
+        assert "Done here" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
+
+    with subtest("a failing step stops the script"):
+        # The clone fails: the script must exit with the error, not retry
+        # forever or carry on with the step's next commands
+        out = whole.fail(f"{ENV} SETUP_REPO=/srv/missing.git timeout 60 setup </dev/null 2>&1")
+        assert "does not exist" in out, out
+        assert out.count("fatal:") == 1, out
+
+    with subtest("install: a rerun keeps the keys and has nothing to do"):
+        guid = whole.succeed("cat /mnt/var/lib/sbctl/GUID")
+        out = whole.succeed(f"PATH=/stub:$PATH {ENV} SETUP_HOST=testhost SETUP_REPO=/srv/dotfiles.git setup")
+        assert whole.succeed("cat /mnt/var/lib/sbctl/GUID") == guid, "keys were recreated"
+        assert "Done here" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
 
     with subtest("existing partitions: keep the table, Windows and its EFI files"):
         existing.wait_for_unit("multi-user.target")
@@ -94,7 +154,8 @@ testers.runNixOSTest {
         table = existing.succeed("sfdisk -d /dev/vdb")
         windows = existing.succeed("sha256sum < /dev/vdb2")
 
-        existing.succeed(f"{ENV} SETUP_MODE=existing SETUP_ESP=/dev/vdb1 SETUP_ROOT=/dev/vdb3 setup >&2")
+        existing.succeed(f"{ENV} SETUP_MODE=existing SETUP_ESP=/dev/vdb1 SETUP_ROOT=/dev/vdb3 setup --step disk >&2")
+        existing.succeed(f"{ENV} setup --step mounted >&2")
 
         assert_prepared(existing)
         assert existing.succeed("sfdisk -d /dev/vdb") == table, "partition table changed"

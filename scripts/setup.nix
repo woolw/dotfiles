@@ -10,6 +10,8 @@
   dosfstools,
   e2fsprogs,
   xkcdpass,
+  sbctl,
+  git,
 }:
 
 # `nix run .#setup`: see scripts/setup.sh. writeShellApplication runs
@@ -29,6 +31,8 @@ writeShellApplication {
     dosfstools
     e2fsprogs
     xkcdpass
+    sbctl
+    git
   ];
   text = builtins.readFile ./setup.sh;
 }
