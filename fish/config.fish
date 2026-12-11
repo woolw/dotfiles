@@ -11,7 +11,6 @@ set -g fish_greeting
 # --- Environment ---
 set -gx EDITOR nvim
 set -gx VISUAL nvim
-fish_add_path --path ~/.local/bin ~/bin
 
 # --- Prompt ---
 # user@host ~/path [branch] >   (">" turns red when the last command failed)
