@@ -40,6 +40,13 @@
 
     # declarative Flatpak remotes/packages
     nix-flatpak.url = "github:gmodena/nix-flatpak";
+
+    # Secure Boot: signs the kernel and boot loader with our own keys. Pinned
+    # to a release tag; bump deliberately (modules/secure-boot.nix)
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -49,6 +56,7 @@
       nix-darwin,
       nix-homebrew,
       nix-flatpak,
+      lanzaboote,
       ...
     }@inputs:
     {
@@ -65,7 +73,9 @@
             ./modules/amd-gpu.nix
             ./modules/digital-art.nix
             ./modules/gaming.nix
+            ./modules/secure-boot.nix
             nix-flatpak.nixosModules.nix-flatpak
+            lanzaboote.nixosModules.lanzaboote
 
             # Home Manager integration
             home-manager.nixosModules.home-manager
