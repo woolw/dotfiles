@@ -57,6 +57,13 @@ row() {
 
 label_dev() { [[ -e /dev/disk/by-label/$1 ]] && readlink -f "/dev/disk/by-label/$1"; }
 
+# "a, b, c" from the arguments
+join() {
+  local IFS=,
+  local s="$*"
+  echo "${s//,/, }"
+}
+
 # --- Checks ------------------------------------------------------------------
 # Each prints "<status>|<detail>".
 
@@ -76,7 +83,7 @@ check_disk() {
   luks=$(label_dev "$LUKS_LABEL") || true
   esp=$(label_dev "$ESP_LABEL") || true
   if [[ -n $luks && -n $esp ]]; then
-    if [[ $(lsblk -no FSTYPE "$luks") == crypto_LUKS ]]; then
+    if [[ $(lsblk -dno FSTYPE "$luks") == crypto_LUKS ]]; then
       echo "done|$LUKS_LABEL on ${luks#/dev/}, $ESP_LABEL on ${esp#/dev/}"
     else
       echo "unknown|$LUKS_LABEL exists but isn't LUKS"
@@ -95,7 +102,7 @@ check_mounted() {
   if ((${#missing[@]} == 0)); then
     echo "done|$ROOT_LABEL at $target, $ESP_LABEL at ${target%/}/boot"
   else
-    echo "todo|not mounted: ${missing[*]}"
+    echo "todo|not mounted: $(join "${missing[@]}")"
   fi
 }
 
@@ -109,7 +116,7 @@ check_installed() {
 
 check_user() {
   local missing=()
-  [[ -e $home/dotfiles/.git ]] || missing+=("~/dotfiles")
+  [[ -e $home/dotfiles/.git ]] || missing+=("dotfiles repo in home")
   if [[ $phase == installer ]]; then
     if ! $have_root; then
       echo "unknown|needs sudo to read $target/etc/shadow"
@@ -120,9 +127,9 @@ check_user() {
       missing+=("password for $USER_NAME")
   fi
   if ((${#missing[@]} == 0)); then
-    echo "done|~/dotfiles cloned"
+    echo "done|dotfiles repo in home"
   else
-    echo "todo|missing: ${missing[*]}"
+    echo "todo|missing: $(join "${missing[@]}")"
   fi
 }
 
@@ -171,12 +178,13 @@ check_restore() {
     echo "later|after the first boot"
     return
   }
-  compgen -G "$home/.ssh/*_ed25519" >/dev/null || missing+=("SSH key")
+  local keys=("$home"/.ssh/*_ed25519)
+  [[ -e ${keys[0]} ]] || missing+=("SSH key")
   [[ -e $home/.local/share/kwalletd/kdewallet.kwl ]] || missing+=("KWallet")
   if ((${#missing[@]} == 0)); then
     echo "done|SSH key and KWallet in place"
   else
-    echo "todo|missing: ${missing[*]}"
+    echo "todo|missing: $(join "${missing[@]}")"
   fi
 }
 

@@ -51,6 +51,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       home-manager,
       nix-darwin,
@@ -70,6 +71,7 @@
           modules = [
             ./hosts/nixos/configuration.nix
             ./hosts/nixos/hardware-configuration.nix
+            ./modules/disk-layout.nix
             ./modules/amd-gpu.nix
             ./modules/digital-art.nix
             ./modules/gaming.nix
@@ -115,6 +117,17 @@
             }
           ];
         };
+      };
+
+      # `nix run github:woolw/dotfiles#setup`: install and finish a host,
+      # idempotently (scripts/setup.sh)
+      packages.x86_64-linux.setup =
+        nixpkgs.legacyPackages.x86_64-linux.callPackage ./scripts/setup.nix
+          { };
+      apps.x86_64-linux.setup = {
+        type = "app";
+        program = "${self.packages.x86_64-linux.setup}/bin/setup";
+        meta.description = "Install and finish a NixOS host from this flake";
       };
 
       # Formatters
