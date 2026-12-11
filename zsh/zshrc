@@ -73,23 +73,10 @@ export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
 case "$OSTYPE" in
   linux*)
     alias ls='ls --color=auto -h'
-    # Capture the DP-1 monitor EDID into the repo if missing (see modules/amd-gpu.nix)
-    _nixos-capture-edid() {
-      local dest=~/dotfiles/modules/edid/mag321up.bin conn
-      [[ -s $dest ]] && return 0
-      for conn in /sys/class/drm/card*-DP-1(N); do
-        if [[ $(<$conn/status) == connected ]] && (( $(wc -c < $conn/edid) > 0 )); then
-          mkdir -p ${dest:h} && cp $conn/edid $dest && git -C ~/dotfiles add $dest \
-            && echo "Captured EDID from ${conn:t} -> $dest"
-          return 0
-        fi
-      done
-      echo "warning: DP-1 not connected, skipping EDID capture (pinning disabled this build)" >&2
-    }
     # nh elevates with sudo itself; don't prefix it
-    alias nix-rebuild='_nixos-capture-edid; nh os switch ~/dotfiles -H nixos'
-    alias nix-update='_nixos-capture-edid; nh os switch --update ~/dotfiles -H nixos'
-    alias nix-gc='_nixos-capture-edid; nh clean all && nh os boot ~/dotfiles -H nixos'
+    alias nix-rebuild='~/dotfiles/scripts/capture-edid; nh os switch ~/dotfiles -H nixos'
+    alias nix-update='~/dotfiles/scripts/capture-edid; nh os switch --update ~/dotfiles -H nixos'
+    alias nix-gc='~/dotfiles/scripts/capture-edid; nh clean all && nh os boot ~/dotfiles -H nixos'
     alias nixos-uefi='systemctl reboot --firmware-setup'
     # One-shot reboot into the Windows dual-boot (systemd-boot auto-detected entry)
     alias reboot-windows='systemctl reboot --boot-loader-entry=auto-windows'

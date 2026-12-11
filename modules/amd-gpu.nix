@@ -30,8 +30,9 @@
   # Monitor sits behind a KVM switch; switching away (or powering off / booting
   # with it off) drops DP hotplug, which makes KWin tear down the whole layout.
   # With a firmware EDID + forced-on connector the output never "disappears".
-  # The EDID file is captured automatically by the nix-* zsh aliases when missing
-  # (delete it to re-capture after a monitor swap); skipped entirely if absent.
+  # The EDID file is captured by scripts/capture-edid (run by the nix-* shell
+  # commands) when missing (delete it to re-capture after a monitor swap);
+  # skipped entirely if absent.
   hardware.display = lib.mkIf (builtins.pathExists ./edid/mag321up.bin) {
     edid.packages = [
       (pkgs.runCommand "edid-mag321up" { } ''

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Capture the DP-1 monitor's EDID into the repo if it's missing, so
+# modules/amd-gpu.nix can pin it (see the comment there for why).
+#
+# The nix-* shell functions run this before every NixOS rebuild; once the
+# file exists it does nothing. After a monitor swap, delete the file and
+# rebuild with the new monitor connected to capture it again.
+#
+# Never fails the rebuild: without the file, pinning is just left off.
+set -uo pipefail
+shopt -s nullglob
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+dest=$repo/modules/edid/mag321up.bin
+
+[[ -s $dest ]] && exit 0
+
+for conn in /sys/class/drm/card*-DP-1; do
+  # sysfs reports a size of 0 for edid, so count the bytes instead of `-s`
+  if [[ $(<"$conn/status") == connected ]] && (($(wc -c <"$conn/edid") > 0)); then
+    # Flakes only see files git tracks, so stage it or the build ignores it
+    mkdir -p "${dest%/*}" &&
+      cp "$conn/edid" "$dest" &&
+      git -C "$repo" add "$dest" &&
+      echo "Captured EDID from ${conn##*/} -> $dest"
+    exit 0
+  fi
+done
+
+echo "warning: DP-1 not connected, skipping EDID capture (pinning disabled this build)" >&2
+exit 0
