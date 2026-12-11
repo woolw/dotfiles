@@ -37,14 +37,24 @@ end
 switch (uname)
     case Linux
         # Rebuilds capture the monitor EDID first (scripts/capture-edid); nh
-        # elevates with sudo itself, so don't prefix it
+        # elevates with sudo itself, so don't prefix it. After a switch, Plasma
+        # settings are applied right away instead of at the next login.
         function nix-rebuild
             ~/dotfiles/scripts/capture-edid
-            nh os switch ~/dotfiles -H nixos $argv
+            nh os switch ~/dotfiles -H nixos $argv; and _plasma_apply
         end
         function nix-update
             ~/dotfiles/scripts/capture-edid
-            nh os switch --update ~/dotfiles -H nixos $argv
+            nh os switch --update ~/dotfiles -H nixos $argv; and _plasma_apply
+        end
+        # plasma-manager writes desktop and panel settings on a rebuild, but
+        # applies them with scripts that normally run at login. Running them
+        # now only reruns the ones that changed since their last run.
+        function _plasma_apply
+            set -l scripts ~/.local/share/plasma-manager/run_all.sh
+            if set -q KDE_FULL_SESSION; and test -x $scripts
+                $scripts >/dev/null
+            end
         end
         function nix-gc
             ~/dotfiles/scripts/capture-edid
