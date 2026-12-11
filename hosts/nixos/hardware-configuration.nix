@@ -25,6 +25,14 @@
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
+  # Root is ext4 inside LUKS2 (encrypted in place with `cryptsetup reencrypt`).
+  # The ext4 UUID didn't change, so fileSystems."/" still names it; the LUKS
+  # container is found by its GPT partition UUID.
+  boot.initrd.luks.devices.cryptroot = {
+    device = "/dev/disk/by-partuuid/9a2f1d26-d415-4a57-aa87-c8950925388b";
+    allowDiscards = true; # TRIM for the SSD
+  };
+
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/566554d6-6f1c-4768-9896-5e4c34ff2faa";
     fsType = "ext4";
