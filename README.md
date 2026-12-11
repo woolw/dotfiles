@@ -19,6 +19,24 @@ Personal Nix configurations with flakes and Home Manager.
 
 ### NixOS
 
+Boot the NixOS installer (turn Secure Boot off first if the firmware still has
+its factory keys), connect to the network, then:
+
+```bash
+nix run github:woolw/dotfiles#setup
+# if the installer has flakes switched off:
+nix --extra-experimental-features 'nix-command flakes' run github:woolw/dotfiles#setup
+```
+
+It shows a checklist and works through it: encrypt and lay out the disk (a
+whole disk, or existing partitions next to Windows), install a host from the
+repo (a new machine gets `hosts/<name>/` generated), the dotfiles and a
+password. After rebooting, run it again for Secure Boot and TPM unlocking. It
+tells you when something is yours to do, like firmware settings. Running it
+again is always safe: it checks what's done first.
+
+On an existing install:
+
 ```bash
 git clone https://github.com/woolw/dotfiles ~/dotfiles
 cd ~/dotfiles

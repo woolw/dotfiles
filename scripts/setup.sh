@@ -182,13 +182,10 @@ in_use() { lsblk -nro TYPE,MOUNTPOINTS "$1" | awk 'NR > 1 && $1 != "part" { u = 
 # Each prints "<status>|<detail>".
 
 check_host() {
-  local hosts
   if [[ $phase == installed ]]; then
     echo "done|$(</proc/sys/kernel/hostname)"
-  elif hosts=$(nix eval --json "$FLAKE#nixosConfigurations" --apply builtins.attrNames 2>/dev/null); then
-    echo "later|chosen when installing: $(jq -r 'join(", ")' <<<"$hosts")"
   else
-    echo "later|chosen when installing (couldn't list hosts from $FLAKE: network?)"
+    echo "later|picked during the install: one in the repo, or a new one"
   fi
 }
 
@@ -555,32 +552,65 @@ do_mounted() {
 
 # --- Step: install NixOS -----------------------------------------------------
 
-nix_() { nix --extra-experimental-features "nix-command flakes" "$@"; }
+# The repo is cloned onto the new system's disk before the install, so the
+# install runs from it (with a new host's files added) and nothing is lost if
+# the installer reboots. The dotfiles step moves it into the user's home.
+STAGING=/var/lib/setup
+
+# Hosts are the folders in hosts/ with a hardware-configuration.nix, the same
+# rule flake.nix uses to build nixosConfigurations.
+repo_hosts() {
+  local f
+  for f in "$1"/hosts/*/hardware-configuration.nix; do
+    [[ -e $f ]] && basename "$(dirname "$f")"
+  done
+}
+
+# new_host <repo> <name>: hosts/<name>/ with this machine's hardware config
+# (disks come from modules/disk-layout.nix) and a minimal configuration.nix;
+# everything shared comes from modules/base.nix. Staged in git, since a flake
+# only sees files git knows about; committing is left to the user.
+new_host() {
+  local repo=$1 name=$2 dir release
+  dir=$repo/hosts/$name
+  release=$(nixos-version | cut -d. -f1,2)
+  say "Creating hosts/$name for this machine…"
+  mkdir -p "$dir"
+  nixos-generate-config --root "$target" --no-filesystems --show-hardware-config >"$dir/hardware-configuration.nix"
+  cat >"$dir/configuration.nix" <<NIX
+# $name: what's specific to this machine. Settings shared by every NixOS host
+# are in modules/base.nix, the disk layout in modules/disk-layout.nix.
+{ ... }:
+
+{
+  networking.hostName = "$name";
+
+  # The NixOS release this machine was installed with. Leave it as is when
+  # updating: it pins defaults that would otherwise change under existing data.
+  system.stateVersion = "$release";
+}
+NIX
+  git -C "$repo" add "hosts/$name"
+}
 
 do_installed() {
-  local host hosts=() h sbctl_dir=$target/var/lib/sbctl
-  host=${SETUP_HOST:-}
-  if [[ -z $host ]]; then
-    local listed
-    listed=$(nix_ eval --json "$FLAKE#nixosConfigurations" --apply builtins.attrNames) ||
-      die "Couldn't list the hosts in $FLAKE (network?)."
-    while read -r h; do hosts+=("$h::$h"); done < <(jq -r '.[]' <<<"$listed")
-    host=$(pick SETUP_HOST "Which host is this machine?" "${hosts[@]}" \
-      "A new host, not in the flake yet::new")
+  local repo=$target$STAGING/$REPO_DIR host hosts=() h sbctl_dir=$target/var/lib/sbctl
+
+  if [[ ! -e $repo/.git ]]; then
+    say "Cloning $REPO_URL…"
+    mkdir -p "$(dirname "$repo")"
+    git clone --quiet "$REPO_URL" "$repo"
+    [[ -z $REPO_PUSH ]] || git -C "$repo" remote set-url --push origin "$REPO_PUSH"
   fi
 
+  while read -r h; do hosts+=("$h::$h"); done < <(repo_hosts "$repo")
+  host=$(pick SETUP_HOST "Which host is this machine?" "${hosts[@]}" "A new host::new")
   if [[ $host == new ]]; then
-    nixos-generate-config --root "$target" --no-filesystems >/dev/null
-    your_turn "Add this machine to the flake" \
-      "Its hardware config is in $target/etc/nixos/hardware-configuration.nix." \
-      "  1. Copy it to hosts/<name>/ in the dotfiles repo, next to a configuration.nix" \
-      "     (see hosts/nixos/ for one; disks come from modules/disk-layout.nix)." \
-      "  2. Add nixosConfigurations.<name> to flake.nix with modules/disk-layout.nix," \
-      "     modules/secure-boot.nix and the lanzaboote module, and push." \
-      "" \
-      "$AGAIN"
-    exit 0
+    need_tty "name for the new host" SETUP_HOST
+    host=$(gum input --header "Name for this machine (lowercase letters, digits, dashes)" --placeholder "e.g. laptop")
   fi
+  [[ $host =~ ^[a-z][a-z0-9-]*$ ]] || die "\"$host\" isn't a usable host name (lowercase letters, digits, dashes)."
+  [[ -e $repo/hosts/$host/hardware-configuration.nix ]] || new_host "$repo" "$host"
 
   # Lanzaboote signs the boot files during the install, so the keys must
   # exist inside the new system first. Enrolling them into the firmware is
@@ -591,26 +621,35 @@ do_installed() {
     sbctl create-keys --disable-landlock -d "$sbctl_dir/GUID" -e "$sbctl_dir/keys" >/dev/null
   fi
 
-  say "Installing $host from $FLAKE (downloads and builds; this takes a while)…"
-  nixos-install --root "$target" --flake "$FLAKE#$host" --no-root-password
+  say "Installing $host (downloads and builds; this takes a while)…"
+  # Flakes are switched on for this command, whatever the installer's setting
+  nixos-install --root "$target" --flake "$repo#$host" --no-root-password \
+    --option experimental-features "nix-command flakes"
 }
 
 # --- Step: dotfiles and password ---------------------------------------------
 
 do_user() {
-  local user dir owner pw again
+  local user dir staged owner pw again
   user=$(login_user) || die "No login user in the installed system."
   [[ $user != "?" ]] || die "Several users in the installed system: set SETUP_USER to the one that gets the dotfiles."
   dir=$(user_home "$user")/$REPO_DIR
+  staged=${target%/}$STAGING/$REPO_DIR
 
   if [[ ! -e $dir/.git ]]; then
-    say "Cloning $REPO_URL into $dir…"
-    git clone --quiet "$REPO_URL" "$dir"
-    # Fetches over HTTPS work right away; pushes need the SSH key anyway
-    [[ -z $REPO_PUSH ]] || git -C "$dir" remote set-url --push origin "$REPO_PUSH"
-    if [[ $phase == installer ]]; then
-      owner=$(awk -F: -v u="$user" '$1 == u { print $3 ":" $4 }' "$target/etc/passwd")
-      chown -R "$owner" "$dir"
+    if [[ -e $staged/.git ]]; then
+      # The clone the install ran from, with any new host's files in it
+      say "Moving the dotfiles into $dir…"
+      as_root mv "$staged" "$dir"
+    else
+      say "Cloning $REPO_URL into $dir…"
+      as_root git clone --quiet "$REPO_URL" "$dir"
+      [[ -z $REPO_PUSH ]] || as_root git -C "$dir" remote set-url --push origin "$REPO_PUSH"
+    fi
+    owner=$(awk -F: -v u="$user" '$1 == u { print $3 ":" $4 }' "${target%/}/etc/passwd")
+    as_root chown -R "$owner" "$dir"
+    if [[ -n $(git -c safe.directory="$dir" -C "$dir" status --porcelain) ]]; then
+      warn "New files in $dir (this machine's host config): commit and push them once you're set up."
     fi
   fi
 

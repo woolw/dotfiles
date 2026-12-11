@@ -1,7 +1,6 @@
 {
   writeShellApplication,
   gum,
-  jq,
   gawk,
   gnugrep,
   util-linux,
@@ -22,7 +21,6 @@ writeShellApplication {
   name = "setup";
   runtimeInputs = [
     gum
-    jq
     gawk
     gnugrep
     util-linux

@@ -53,6 +53,39 @@ testers.runNixOSTest {
     def checklist(node):
         return checklist_env(node, ENV)
 
+    def strip(out):
+        return re.sub(r"\x1b\[[0-9;]*m", "", out)
+
+    # The install runs with nixos-install and nixos-enter stubbed: a real
+    # install would pull a whole system into the VM. The stubs record their
+    # calls and leave what a finished install leaves. The dotfiles come from a
+    # local stand-in for the GitHub repo with one host, testhost.
+    STUBBED = f"PATH=/stub:$PATH {ENV} SETUP_REPO=/srv/dotfiles.git"
+
+    def install_stubs(node):
+        node.succeed(
+            "mkdir -p /stub",
+            "cat > /stub/nixos-install <<'EOF'\n"
+            "#!/bin/sh\n"
+            'echo "$@" > /tmp/install-args\n'
+            "test -e /mnt/var/lib/sbctl/keys/db/db.pem || { echo 'no keys before install' >&2; exit 1; }\n"
+            "mkdir -p /mnt/etc /mnt/nix/var/nix/profiles /mnt/home/tester\n"
+            "touch /mnt/etc/NIXOS /mnt/nix/var/nix/profiles/system\n"
+            "echo 'tester:x:1000:100::/home/tester:/bin/sh' > /mnt/etc/passwd\n"
+            "echo 'tester:!:1::::::' > /mnt/etc/shadow\n"
+            "EOF",
+            "cat > /stub/nixos-enter <<'EOF'\n"
+            "#!/bin/sh\n"
+            "cat > /tmp/chpasswd\n"
+            "sed -i 's/^tester:!:/tester:$6$stub:/' /mnt/etc/shadow\n"
+            "EOF",
+            "chmod +x /stub/*",
+            "git init -q --bare -b main /srv/dotfiles.git",
+            "mkdir -p /tmp/src/hosts/testhost && cd /tmp/src && git init -q"
+            " && echo hi > README && echo '{ }' > hosts/testhost/hardware-configuration.nix && git add ."
+            " && git -c user.name=t -c user.email=t@t commit -qm init && git push -q /srv/dotfiles.git HEAD:main",
+        )
+
     def assert_prepared(node):
         node.succeed("findmnt -S LABEL=nixos-root -M /mnt")
         node.succeed("findmnt -S LABEL=NIXBOOT -M /mnt/boot")
@@ -71,13 +104,14 @@ testers.runNixOSTest {
         whole.succeed('test "$(lsblk -dno PARTLABEL /dev/vdb1)" = NIXBOOT')
 
     with subtest("unattended: a missing answer stops the script instead of hanging"):
+        install_stubs(whole)
         # No terminal (</dev/null), as in an unattended run. Next is the
         # install: no SETUP_YES for its confirmation...
         out = whole.fail("SETUP_PHASE=installer SETUP_FLAKE=/nonexistent timeout 60 setup </dev/null 2>&1")
         assert "No terminal to ask" in out and "SETUP_YES" in out, out
-        # ...and no SETUP_HOST, with no flake to list hosts from
-        out = whole.fail(f"{ENV} timeout 60 setup </dev/null 2>&1")
-        assert "Couldn't list the hosts" in out, out
+        # ...and no SETUP_HOST to pick the host with
+        out = whole.fail(f"{ENV} SETUP_REPO=/srv/dotfiles.git timeout 60 setup </dev/null 2>&1")
+        assert "No terminal to ask" in out and "SETUP_HOST" in out, out
 
     with subtest("whole disk: the passphrase unlocks it"):
         whole.succeed("umount /mnt/boot /mnt && cryptsetup close cryptroot")
@@ -91,42 +125,18 @@ testers.runNixOSTest {
         assert_prepared(whole)
         assert whole.succeed("sfdisk -d /dev/vdb") == table, "rerun changed the partition table"
 
-    with subtest("install, dotfiles and password (nixos-install and nixos-enter stubbed)"):
-        # A real install would pull a whole system into the VM. The stubs
-        # record their calls and leave what a finished install leaves.
-        whole.succeed(
-            "mkdir -p /stub",
-            "cat > /stub/nixos-install <<'EOF'\n"
-            "#!/bin/sh\n"
-            'echo "$@" > /tmp/install-args\n'
-            "test -e /mnt/var/lib/sbctl/keys/db/db.pem || { echo 'no keys before install' >&2; exit 1; }\n"
-            "mkdir -p /mnt/etc /mnt/nix/var/nix/profiles /mnt/home/tester\n"
-            "touch /mnt/etc/NIXOS /mnt/nix/var/nix/profiles/system\n"
-            "echo 'tester:x:1000:100::/home/tester:/bin/sh' > /mnt/etc/passwd\n"
-            "echo 'tester:!:1::::::' > /mnt/etc/shadow\n"
-            "EOF",
-            "cat > /stub/nixos-enter <<'EOF'\n"
-            "#!/bin/sh\n"
-            "cat > /tmp/chpasswd\n"
-            "sed -i 's/^tester:!:/tester:$6$stub:/' /mnt/etc/shadow\n"
-            "EOF",
-            "chmod +x /stub/*",
-            # A local stand-in for the dotfiles repo on GitHub
-            "git init -q --bare -b main /srv/dotfiles.git",
-            "git init -q /tmp/src && cd /tmp/src && echo hi > README && git add README"
-            " && git -c user.name=t -c user.email=t@t commit -qm init && git push -q /srv/dotfiles.git HEAD:main",
-        )
-        out = whole.succeed(
-            f"PATH=/stub:$PATH {ENV} SETUP_HOST=testhost SETUP_REPO=/srv/dotfiles.git"
-            " SETUP_USER_PASSWORD=hunter2 setup"
-        )
+    with subtest("install an existing host, then dotfiles and password"):
+        out = whole.succeed(f"{STUBBED} SETUP_HOST=testhost SETUP_USER_PASSWORD=hunter2 setup")
         args = whole.succeed("cat /tmp/install-args")
-        assert "--root /mnt --flake /nonexistent#testhost --no-root-password" in args, args
+        assert "--root /mnt --flake /mnt/var/lib/setup/dotfiles#testhost --no-root-password" in args, args
+        assert "experimental-features nix-command flakes" in args, args
         whole.succeed("test -s /mnt/var/lib/sbctl/GUID")
-        whole.succeed("test -e /mnt/home/tester/dotfiles/README")
+        # The clone the install ran from moved into the user's home
+        whole.succeed("test ! -e /mnt/var/lib/setup/dotfiles")
+        whole.succeed("test -e /mnt/home/tester/dotfiles/hosts/testhost/hardware-configuration.nix")
         whole.succeed('test "$(stat -c %u /mnt/home/tester/dotfiles/README)" = 1000')
         assert whole.succeed("cat /tmp/chpasswd").strip() == "tester:hunter2"
-        assert "Done here" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
+        assert "Done here" in strip(out), out
 
     with subtest("a failing step stops the script"):
         # The clone fails: the script must exit with the error, not retry
@@ -137,9 +147,9 @@ testers.runNixOSTest {
 
     with subtest("install: a rerun keeps the keys and has nothing to do"):
         guid = whole.succeed("cat /mnt/var/lib/sbctl/GUID")
-        out = whole.succeed(f"PATH=/stub:$PATH {ENV} SETUP_HOST=testhost SETUP_REPO=/srv/dotfiles.git setup")
+        out = whole.succeed(f"{STUBBED} SETUP_HOST=testhost setup")
         assert whole.succeed("cat /mnt/var/lib/sbctl/GUID") == guid, "keys were recreated"
-        assert "Done here" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
+        assert "Done here" in strip(out), out
 
     with subtest("existing partitions: keep the table, Windows and its EFI files"):
         existing.wait_for_unit("multi-user.target")
@@ -162,6 +172,23 @@ testers.runNixOSTest {
         assert existing.succeed("sha256sum < /dev/vdb2") == windows, "Windows partition changed"
         existing.succeed("test -e /mnt/boot/EFI/Microsoft/marker")
         existing.succeed('test "$(lsblk -dno LABEL /dev/vdb1)" = NIXBOOT')
+
+    with subtest("install a new host: its config is generated and installed"):
+        install_stubs(existing)
+        existing.succeed(f"{STUBBED} SETUP_HOST=newbox SETUP_USER_PASSWORD=pw setup >&2")
+        repo = "/mnt/home/tester/dotfiles"
+        args = existing.succeed("cat /tmp/install-args")
+        assert "--flake /mnt/var/lib/setup/dotfiles#newbox" in args, args
+        # Generated for this machine, with the shared parts left to the modules
+        hw = existing.succeed(f"cat {repo}/hosts/newbox/hardware-configuration.nix")
+        assert "boot.initrd.availableKernelModules" in hw, hw
+        assert "fileSystems" not in hw, "disks belong to modules/disk-layout.nix"
+        conf = existing.succeed(f"cat {repo}/hosts/newbox/configuration.nix")
+        assert 'networking.hostName = "newbox";' in conf, conf
+        assert "system.stateVersion" in conf, conf
+        # Staged, so the flake sees the files; committing is the user's call
+        staged = existing.succeed(f"git -c safe.directory={repo} -C {repo} diff --cached --name-only")
+        assert "hosts/newbox/configuration.nix" in staged, staged
 
     with subtest("tpm: adds a recovery key and a TPM slot"):
         tpm.wait_for_unit("multi-user.target")

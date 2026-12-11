@@ -5,7 +5,9 @@
 ### NixOS (x86_64-linux)
 | To modify... | Edit this file |
 |--------------|----------------|
-| System packages, services | `hosts/nixos/configuration.nix` |
+| System packages, services (all NixOS hosts) | `modules/base.nix` |
+| Desktop-only hardware (Wi-Fi card, RGB, CPU governor) | `hosts/nixos/configuration.nix` (imports gaming, digital art, AMD GPU) |
+| Add a NixOS host | a folder `hosts/<name>/` with `configuration.nix` + `hardware-configuration.nix` is picked up automatically; `nix run .#setup` creates it on a new machine |
 | User packages, git, SSH | `home/nixos/home.nix` |
 | KDE Plasma (panels, theme, kwin) | `home/nixos/home.nix` (`programs.plasma`, via plasma-manager) |
 | Gaming (Steam, etc.) | `modules/gaming.nix` |
@@ -13,7 +15,7 @@
 | Digital art apps, tablet | `modules/digital-art.nix` |
 | Disk layout (labels: NIXBOOT, cryptroot, nixos-root) | `modules/disk-layout.nix` |
 | Secure Boot (Lanzaboote) | `modules/secure-boot.nix` |
-| Fresh install / finishing a host | `scripts/setup.sh` (`nix run github:woolw/dotfiles#setup`, idempotent checklist); VM test: `nix build .#checks.x86_64-linux.setup` |
+| Fresh install / finishing a host | `scripts/setup.sh` (`nix run github:woolw/dotfiles#setup`, idempotent: disk, install from a clone of the repo, Secure Boot, TPM); VM test: `nix build .#checks.x86_64-linux.setup` |
 
 ### macOS / nix-darwin (aarch64-darwin)
 | To modify... | Edit this file |
