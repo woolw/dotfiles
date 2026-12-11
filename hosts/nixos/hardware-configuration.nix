@@ -28,9 +28,16 @@
   # Root is ext4 inside LUKS2 (encrypted in place with `cryptsetup reencrypt`).
   # The ext4 UUID didn't change, so fileSystems."/" still names it; the LUKS
   # container is found by its GPT partition UUID.
+  #
+  # Unlocks from the TPM without a prompt, bound to PCR 7 (Secure Boot state
+  # and keys), so kernel updates don't affect it. Enrolled once with
+  #   systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
+  # If the TPM refuses (a firmware update or a Secure Boot key change), the
+  # boot asks for the passphrase instead; enroll again with --wipe-slot=tpm2.
   boot.initrd.luks.devices.cryptroot = {
     device = "/dev/disk/by-partuuid/9a2f1d26-d415-4a57-aa87-c8950925388b";
     allowDiscards = true; # TRIM for the SSD
+    crypttabExtraOpts = [ "tpm2-device=auto" ];
   };
 
   fileSystems."/" = {
