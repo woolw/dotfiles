@@ -25,37 +25,6 @@
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
-  # Root is ext4 inside LUKS2 (encrypted in place with `cryptsetup reencrypt`).
-  # The ext4 UUID didn't change, so fileSystems."/" still names it; the LUKS
-  # container is found by its GPT partition UUID.
-  #
-  # Unlocks from the TPM without a prompt, bound to PCR 7 (Secure Boot state
-  # and keys), so kernel updates don't affect it. Enrolled once with
-  #   systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
-  # If the TPM refuses (a firmware update or a Secure Boot key change), the
-  # boot asks for the passphrase instead; enroll again with --wipe-slot=tpm2.
-  boot.initrd.luks.devices.cryptroot = {
-    device = "/dev/disk/by-partuuid/9a2f1d26-d415-4a57-aa87-c8950925388b";
-    allowDiscards = true; # TRIM for the SSD
-    crypttabExtraOpts = [ "tpm2-device=auto" ];
-  };
-
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/566554d6-6f1c-4768-9896-5e4c34ff2faa";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/F734-2D28";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
-
-  swapDevices = [ ];
-
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }
