@@ -55,6 +55,10 @@ switch (uname)
         # dual-boot (systemd-boot auto-detected entry)
         alias reboot-uefi 'systemctl reboot --firmware-setup'
         alias reboot-windows 'systemctl reboot --boot-loader-entry=auto-windows'
+        # Ask for SSH key passphrases with Plasma's ksshaskpass (SSH_ASKPASS,
+        # set by NixOS) even in a terminal: it keeps them in KWallet, which
+        # PAM unlocks at login, so loading the key needs no typing
+        set -gx SSH_ASKPASS_REQUIRE prefer
     case Darwin
         function nix-rebuild
             nh darwin switch ~/dotfiles -H darwin $argv
