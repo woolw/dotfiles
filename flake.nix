@@ -129,6 +129,9 @@
         program = "${self.packages.x86_64-linux.setup}/bin/setup";
         meta.description = "Install and finish a NixOS host from this flake";
       };
+      checks.x86_64-linux.setup = nixpkgs.legacyPackages.x86_64-linux.callPackage ./tests/setup.nix {
+        inherit (self.packages.x86_64-linux) setup;
+      };
 
       # Formatters
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;

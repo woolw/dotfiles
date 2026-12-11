@@ -13,7 +13,7 @@
 | Digital art apps, tablet | `modules/digital-art.nix` |
 | Disk layout (labels: NIXBOOT, cryptroot, nixos-root) | `modules/disk-layout.nix` |
 | Secure Boot (Lanzaboote) | `modules/secure-boot.nix` |
-| Fresh install / finishing a host | `scripts/setup.sh` (`nix run github:woolw/dotfiles#setup`, idempotent checklist) |
+| Fresh install / finishing a host | `scripts/setup.sh` (`nix run github:woolw/dotfiles#setup`, idempotent checklist); VM test: `nix build .#checks.x86_64-linux.setup` |
 
 ### macOS / nix-darwin (aarch64-darwin)
 | To modify... | Edit this file |
