@@ -1,15 +1,17 @@
 # shellcheck shell=bash
 # setup: install and finish a NixOS host from this flake, idempotently.
 #
-#   nix run github:woolw/dotfiles#setup           checklist, then offer the next step
-#   nix run github:woolw/dotfiles#setup -- --check checklist only, change nothing
+#   nix run github:woolw/dotfiles#setup                 checklist, then offer the next step
+#   nix run github:woolw/dotfiles#setup -- --check      checklist only, change nothing
+#   nix run github:woolw/dotfiles#setup -- --step tpm   run one step (if its check says it's open)
 #
 # Run it from the NixOS installer and again on the installed system. It keeps
 # no state of its own: every run checks the machine and shows what's done,
 # then offers the next step that it can do.
 #
 # Steps it can run so far: prepare the disk, mount the filesystems, enroll the
-# Secure Boot keys (firmware in setup mode). For the rest it says what to do.
+# Secure Boot keys (firmware in setup mode), TPM unlock with a recovery key.
+# For the rest it says what to do.
 #
 # For automated runs (the VM test in checks.x86_64-linux.setup), every prompt
 # can be answered from the environment instead:
@@ -30,8 +32,11 @@ FLAKE=${SETUP_FLAKE:-github:woolw/dotfiles}
 ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 MIN_ESP_MB=500 # Lanzaboote keeps a signed file per generation on it
 
-check_only=false
-[[ ${1:-} == --check ]] && check_only=true
+check_only=false only_step=
+case ${1:-} in
+--check) check_only=true ;;
+--step) only_step=${2:?--step needs a step name, e.g. tpm} ;;
+esac
 
 # --- Environment -------------------------------------------------------------
 
@@ -284,7 +289,7 @@ check_tpm() {
     echo "unknown|needs sudo to read the LUKS header"
     return
   }
-  slots=$(as_root systemd-cryptenroll "$luks" 2>/dev/null | awk 'NR > 1 { print $2 }')
+  slots=$(luks_slots "$luks")
   if grep -qx tpm2 <<<"$slots" && grep -qx recovery <<<"$slots"; then
     echo "done|tpm2 and recovery key enrolled"
   elif grep -qx tpm2 <<<"$slots"; then
@@ -294,31 +299,79 @@ check_tpm() {
   fi
 }
 
+# The LUKS container's unlock methods, one per line (password, recovery, tpm2)
+luks_slots() { as_root systemd-cryptenroll "$1" 2>/dev/null | awk 'NR > 1 { print $2 }'; }
+
+# Adds whatever is missing of: a recovery key (shown once) and a TPM slot
+# bound to PCR 7, the Secure Boot state and keys. Kernel updates don't touch
+# PCR 7; a firmware update or new Secure Boot keys do, and then the boot asks
+# for the passphrase until this step runs again (rerun with --step tpm after
+# wiping the old slot: systemd-cryptenroll --wipe-slot=tpm2).
+do_tpm() {
+  local luks slots key
+  luks=$(label_dev "$LUKS_LABEL") || die "No partition labeled $LUKS_LABEL."
+  slots=$(luks_slots "$luks")
+  passphrase=${SETUP_PASSPHRASE:-$(gum input --password --header "Disk passphrase (to authorize the new unlock methods)")}
+
+  if ! grep -qx recovery <<<"$slots"; then
+    say "Creating a recovery key…"
+    key=$(printf '%s' "$passphrase" |
+      as_root systemd-cryptenroll --unlock-key-file=/dev/stdin --recovery-key "$luks" 2>/dev/null |
+      grep -oE '[a-z]{8}(-[a-z]{8}){7}') ||
+      die "Couldn't add a recovery key (wrong passphrase?). Nothing was changed."
+    show_once "Recovery key" "$key" \
+      "It unlocks the disk if both the TPM and the passphrase fail." \
+      "The recovery key is enrolled, but you didn't confirm saving it. If it's lost, remove it with: sudo systemd-cryptenroll --wipe-slot=recovery /dev/disk/by-label/$LUKS_LABEL, then run this again."
+  fi
+
+  if ! grep -qx tpm2 <<<"$slots"; then
+    say "Enrolling the TPM (bound to the Secure Boot state, PCR 7)…"
+    printf '%s' "$passphrase" |
+      as_root systemd-cryptenroll --unlock-key-file=/dev/stdin --tpm2-device=auto --tpm2-pcrs=7 "$luks" >/dev/null ||
+      die "Couldn't enroll the TPM (wrong passphrase, or no TPM?)."
+    say "Done. From the next boot on, the disk unlocks without a prompt."
+  fi
+}
+
 # --- Step: prepare the disk ----------------------------------------------------
 
 # Sets $passphrase: six random words, shown once. Nothing writes it to disk;
 # it goes from here into cryptsetup's stdin.
+# show_once <title> <secret> <why> <cancelled>: shows a secret full screen
+# until the user confirms they wrote it down by typing its last part (word
+# or dash-separated group). <cancelled> is said when they back out.
+show_once() {
+  local title=$1 secret=$2 why=$3 cancelled=$4 last
+  if [[ ${SETUP_YES:-} == 1 ]]; then
+    # Automated run: print it for the caller instead of a full-screen prompt
+    echo "$title: $secret"
+    return
+  fi
+  while true; do
+    clear
+    gum style --border double --padding "1 4" --margin 1 --bold \
+      "$title" "" "$secret" "" \
+      "Write it down now. It won't be shown again." \
+      "$why"
+    gum confirm --affirmative "Written down" --negative "Cancel" "Saved it somewhere safe and offline?" ||
+      die "$cancelled"
+    clear
+    last=$(gum input --header "To confirm, type its last part (after the last space or dash)" --placeholder "last part")
+    [[ $last == "${secret##*[ -]}" ]] && return
+    warn "That isn't the last part."
+    confirm "Show it again?" || die "$cancelled"
+  done
+}
+
 new_passphrase() {
-  local last
   if [[ -n ${SETUP_PASSPHRASE:-} ]]; then
     passphrase=$SETUP_PASSPHRASE
     return
   fi
   passphrase=$(xkcdpass --numwords 6 --delimiter ' ')
-  while true; do
-    clear
-    gum style --border double --padding "1 4" --margin 1 --bold \
-      "Disk passphrase" "" "$passphrase" "" \
-      "Write it down now. It won't be shown again." \
-      "It's the fallback whenever the TPM won't unlock the disk."
-    gum confirm --affirmative "Written down" --negative "Cancel" "Saved it somewhere safe and offline?" ||
-      die "Cancelled; nothing on the disk was changed."
-    clear
-    last=$(gum input --header "To confirm, type the passphrase's last word" --placeholder "last word")
-    [[ $last == "${passphrase##* }" ]] && return
-    warn "That isn't the last word."
-    confirm "Show the passphrase again?" || die "Cancelled; nothing on the disk was changed."
-  done
+  show_once "Disk passphrase" "$passphrase" \
+    "It's the fallback whenever the TPM won't unlock the disk." \
+    "Cancelled; nothing on the disk was changed."
 }
 
 # format_root <partition>: LUKS2 (labeled) with ext4 (labeled) inside, opened
@@ -479,18 +532,6 @@ howto_secure_boot() {
   esac
 }
 
-howto_tpm() {
-  your_turn "TPM unlock" \
-    "The script can't do this step yet. Until it can:" \
-    "  1. A recovery key, to store offline next to the passphrase:" \
-    "     sudo systemd-cryptenroll --recovery-key /dev/disk/by-label/$LUKS_LABEL" \
-    "  2. The TPM, tied to the Secure Boot state:" \
-    "     sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-label/$LUKS_LABEL" \
-    "  3. Restart: the disk unlocks without a prompt." \
-    "" \
-    "$AGAIN"
-}
-
 # --- Checklist and main loop -------------------------------------------------
 
 steps=(
@@ -555,6 +596,14 @@ advance() {
   "do_$next"
   echo
 }
+
+if [[ -n $only_step ]]; then
+  declare -F "do_$only_step" >/dev/null || die "No step named \"$only_step\" that the script can run."
+  IFS='|' read -r status detail <<<"$("check_$only_step")"
+  [[ $status == todo ]] || die "$only_step: $status ($detail), nothing to do."
+  "do_$only_step"
+  exit
+fi
 
 checklist
 while advance; do
