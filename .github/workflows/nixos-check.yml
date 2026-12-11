@@ -46,3 +46,24 @@ jobs:
 
       - name: deadnix
         run: nix run nixpkgs#deadnix -- --fail .
+
+  # VM test for scripts/setup.sh (disk prep, install, TPM) on throwaway disks.
+  # GitHub's Linux runners support KVM; it only needs opening up to the
+  # runner user, and Nix told it may run VM tests.
+  setup-vm-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: system-features = nixos-test benchmark big-parallel kvm
+
+      - name: Run the setup VM test
+        run: nix build .#checks.x86_64-linux.setup -L

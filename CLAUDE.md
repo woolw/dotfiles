@@ -73,7 +73,7 @@ darwin-rebuild switch --flake ~/dotfiles#darwin
 3. Switch: `sudo nixos-rebuild switch --flake ~/dotfiles#nixos`
 4. Commit with descriptive message
 
-Pre-commit hook auto-formats `.nix` files via `nixfmt`. CI (`.github/workflows/nixos-check.yml`, GitHub Actions) does NixOS and darwin dry-run builds and runs formatting (nixfmt), statix, and deadnix on every push. The dry-runs only evaluate; verify darwin changes on the Mac with `darwin-rebuild build --flake ~/dotfiles#darwin`.
+Pre-commit hook auto-formats `.nix` files via `nixfmt`. CI (`.github/workflows/nixos-check.yml`, GitHub Actions) does NixOS and darwin dry-run builds, runs formatting (nixfmt), statix and deadnix, and runs the setup script's VM test on every push. The dry-runs only evaluate; verify darwin changes on the Mac with `darwin-rebuild build --flake ~/dotfiles#darwin`.
 
 ## Cross-Platform Design
 
