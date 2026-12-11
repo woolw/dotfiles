@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Keep Warframe's settings (key bindings, graphics) in the repo. They live in
+# the game's Proton prefix and aren't synced by Steam Cloud.
+#
+#   warframe-cfg save      copy the game's EE.cfg into the repo (then commit)
+#   warframe-cfg restore   copy the repo's EE.cfg back into the game
+#
+# A copy rather than a symlink: Warframe rewrites the file on every exit,
+# which can replace a symlink and silently stop tracking. Run either one with
+# Warframe closed; on a fresh install, launch Warframe once before restoring
+# so Proton has created the prefix.
+set -euo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+tracked=$repo/games/warframe/EE.cfg
+steam=${STEAM_DIR:-$HOME/.local/share/Steam}
+game=$steam/steamapps/compatdata/230410/pfx/drive_c/users/steamuser/AppData/Local/Warframe/EE.cfg
+
+if pgrep -f 'Warframe\.x64\.exe' >/dev/null; then
+  echo "error: Warframe is running; it would overwrite the file on exit" >&2
+  exit 1
+fi
+
+case ${1:-} in
+save)
+  [[ -f $game ]] || {
+    echo "error: $game not found" >&2
+    exit 1
+  }
+  mkdir -p "${tracked%/*}"
+  cp "$game" "$tracked"
+  echo "Saved -> $tracked"
+  git -C "$repo" --no-pager diff --stat -- "$tracked"
+  ;;
+restore)
+  [[ -d ${game%/*} ]] || {
+    echo "error: ${game%/*} not found; launch Warframe once first" >&2
+    exit 1
+  }
+  # Keep the game's current file in case the restore was a mistake
+  [[ -f $game ]] && cp "$game" "$game.bak"
+  cp "$tracked" "$game"
+  echo "Restored -> $game (previous copy: EE.cfg.bak)"
+  ;;
+*)
+  echo "usage: ${0##*/} save|restore" >&2
+  exit 1
+  ;;
+esac
