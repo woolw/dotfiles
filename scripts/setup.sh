@@ -8,7 +8,8 @@
 # no state of its own: every run checks the machine and shows what's done,
 # then offers the next step that it can do.
 #
-# Steps that can run so far: prepare the disk, mount the filesystems.
+# Steps it can run so far: prepare the disk, mount the filesystems, enroll the
+# Secure Boot keys (firmware in setup mode). For the rest it says what to do.
 #
 # For automated runs (the VM test in checks.x86_64-linux.setup), every prompt
 # can be answered from the environment instead:
@@ -19,6 +20,7 @@
 #   SETUP_ROOT        existing mode: the partition to format as root
 #   SETUP_PASSPHRASE  disk passphrase (default: generated and shown once)
 #   SETUP_YES=1       answer yes to every confirmation
+#   SETUP_EFIVARS     where to read the firmware variables (testing)
 
 LUKS_LABEL=cryptroot
 ROOT_LABEL=nixos-root
@@ -199,22 +201,69 @@ check_user() {
   fi
 }
 
-# "enabled (user)", "disabled (setup)", "disabled", ... as bootctl reports it
-sb_state() { bootctl status 2>/dev/null | awk -F': *' '/Secure Boot:/ { print $2; exit }'; }
+# Secure Boot state, from the firmware's variables (world-readable, so no
+# sudo). Prints one of:
+#   ours-on     Secure Boot on with our keys (Lanzaboote's, in /var/lib/sbctl)
+#   ours-off    our keys enrolled, Secure Boot switched off
+#   setup       firmware in setup mode: ready for enrolling our keys
+#   foreign     other keys enrolled (factory or someone else's)
+#   no-keys     our keys don't exist yet (/var/lib/sbctl)
+#   no-uefi     not booted with UEFI
+sb_state() {
+  local vars=${SETUP_EFIVARS:-/sys/firmware/efi/efivars} g=8be4df61-93ca-11d2-aa0d-00e098032b8c
+  local ours owner sb setup
+  [[ -d $vars ]] || {
+    echo no-uefi
+    return
+  }
+  ours=$(</var/lib/sbctl/GUID) 2>/dev/null || {
+    echo no-keys
+    return
+  }
+  # Byte 4 of each variable is its value (bytes 0-3 are attributes)
+  sb=$(od -An -tu1 -j4 -N1 "$vars/SecureBoot-$g" 2>/dev/null | xargs)
+  setup=$(od -An -tu1 -j4 -N1 "$vars/SetupMode-$g" 2>/dev/null | xargs)
+  if [[ $setup == 1 ]]; then
+    echo setup
+    return
+  fi
+  # The PK's owner GUID: attributes (4) + signature list header (28) in,
+  # stored with its first three fields little-endian
+  owner=$(od -An -tx1 -j32 -N16 "$vars/PK-$g" 2>/dev/null | xargs | awk '{
+    printf "%s%s%s%s-%s%s-%s%s-%s%s-%s%s%s%s%s%s",
+      $4, $3, $2, $1, $6, $5, $8, $7, $9, $10, $11, $12, $13, $14, $15, $16 }')
+  if [[ ${owner,,} != "${ours,,}" ]]; then
+    echo foreign
+  elif [[ $sb == 1 ]]; then
+    echo ours-on
+  else
+    echo ours-off
+  fi
+}
 
 check_secure_boot() {
-  local state
   [[ $phase == installer ]] && {
     echo "later|after the first boot"
     return
   }
-  state=$(sb_state)
-  case $state in
-  "enabled (user)") echo "done|enabled with our own keys" ;;
-  *setup*) echo "todo|firmware in setup mode, keys not enrolled yet" ;;
-  disabled*) echo "todo|off" ;;
-  *) echo "unknown|bootctl reports: ${state:-nothing}" ;;
+  case $(sb_state) in
+  ours-on) echo "done|on, with our own keys" ;;
+  ours-off) echo "todo|our keys are enrolled; Secure Boot is switched off" ;;
+  setup) echo "todo|firmware in setup mode, ready to enroll our keys" ;;
+  foreign) echo "todo|the firmware holds other keys (factory defaults?)" ;;
+  no-keys) echo "unknown|no Secure Boot keys in /var/lib/sbctl (is Lanzaboote enabled for this host?)" ;;
+  *) echo "unknown|not booted with UEFI" ;;
   esac
+}
+
+# The script enrolls the keys itself, but only while the firmware is in
+# setup mode; every other state needs the user in the firmware first.
+ready_secure_boot() { [[ $(sb_state) == setup ]]; }
+
+do_secure_boot() {
+  # --microsoft keeps Microsoft's keys next to ours: without them the
+  # firmware rejects the GPU's option ROM (black screen) and Windows.
+  as_root sbctl enroll-keys --microsoft
 }
 
 check_tpm() {
@@ -223,7 +272,7 @@ check_tpm() {
     echo "later|after Secure Boot"
     return
   }
-  [[ $(sb_state) == "enabled (user)" ]] || {
+  [[ $(sb_state) == ours-on ]] || {
     echo "later|after Secure Boot"
     return
   }
@@ -242,22 +291,6 @@ check_tpm() {
     echo "todo|tpm2 enrolled, no recovery key"
   else
     echo "todo|unlocks with the passphrase only"
-  fi
-}
-
-check_restore() {
-  local missing=()
-  [[ $phase == installer ]] && {
-    echo "later|after the first boot"
-    return
-  }
-  local keys=("$home"/.ssh/*_ed25519)
-  [[ -e ${keys[0]} ]] || missing+=("SSH key")
-  [[ -e $home/.local/share/kwalletd/kdewallet.kwl ]] || missing+=("KWallet")
-  if ((${#missing[@]} == 0)); then
-    echo "done|SSH key and KWallet in place"
-  else
-    echo "todo|missing: $(join "${missing[@]}")"
   fi
 }
 
@@ -422,16 +455,12 @@ howto_user() {
 
 howto_secure_boot() {
   case $(sb_state) in
-  *setup*)
-    your_turn "Secure Boot: enroll the keys" \
-      "The firmware is in setup mode. Enroll our keys together with Microsoft's:" \
-      "  sudo sbctl enroll-keys --microsoft" \
-      "Never leave out --microsoft: without it the graphics card's firmware and" \
-      "Windows are rejected at boot (possibly a black screen)." \
-      "" \
-      "Then turn Secure Boot on:" \
+  ours-off)
+    your_turn "Secure Boot: switch it on" \
+      "Our keys are enrolled; only the switch in the firmware is left:" \
       "  1. systemctl reboot --firmware-setup" \
       "  2. Boot tab → Secure Boot → Enabled. Save & Exit." \
+      "If NixOS or Windows then won't start, switch it off again the same way." \
       "" \
       "$AGAIN"
     ;;
@@ -462,15 +491,6 @@ howto_tpm() {
     "$AGAIN"
 }
 
-howto_restore() {
-  your_turn "Restore the backup" \
-    "Copy the backup zip (SSH key, KWallet, Claude memory) to this machine, then:" \
-    "  unzip -o <backup>.zip -d ~" \
-    "Log out and back in so KWallet picks up the restored wallet." \
-    "" \
-    "$AGAIN"
-}
-
 # --- Checklist and main loop -------------------------------------------------
 
 steps=(
@@ -481,7 +501,6 @@ steps=(
   "user|Dotfiles and password"
   "secure_boot|Secure Boot"
   "tpm|TPM unlock"
-  "restore|Restore the backup"
 )
 
 # Shows the checklist; sets $next to the first step that isn't done (todo or
@@ -515,12 +534,14 @@ advance() {
   if [[ $next_status == unknown ]]; then
     your_turn "$next_title" \
       "This couldn't be checked: $next_detail" \
-      "Fix that first (often: run with sudo available, or check the network)." \
-      "" \
-      "$AGAIN"
+      "Fix that first, then run this again: nix run github:woolw/dotfiles#setup"
     return 1
   fi
-  if ! declare -F "do_$next" >/dev/null; then
+  # The script runs a step when it has an action for it (do_<step>) and the
+  # machine is in a state it can act on (ready_<step>, when defined);
+  # otherwise the user gets instructions.
+  if ! declare -F "do_$next" >/dev/null ||
+    { declare -F "ready_$next" >/dev/null && ! "ready_$next"; }; then
     "howto_$next"
     return 1
   fi
