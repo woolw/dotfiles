@@ -8,7 +8,9 @@
 
   networking.hostName = "darwin";
 
+  # zsh stays the macOS login shell (Terminal.app, ssh); WezTerm starts fish
   programs.zsh.enable = true;
+  programs.fish.enable = true;
 
   security.pam.services.sudo_local.touchIdAuth = true;
 

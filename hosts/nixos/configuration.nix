@@ -176,7 +176,7 @@
       "input"
       "gamemode" # lets gamemoded use its polkit rules
     ];
-    shell = pkgs.zsh;
+    shell = pkgs.fish;
   };
 
   # macOS-style Super+key → Ctrl+key for copy/paste/etc.
@@ -224,7 +224,7 @@
 
   # Programs
   programs.git.enable = true;
-  programs.zsh.enable = true;
+  programs.fish.enable = true;
 
   # Enable nix-ld for running dynamically linked binaries (LSPs/tools Zed downloads)
   programs.nix-ld.enable = true;

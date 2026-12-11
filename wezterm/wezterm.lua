@@ -50,7 +50,9 @@ local config = {
   enable_scroll_bar = false,
   native_macos_fullscreen_mode = true,
 
-  default_prog = { "zsh", "-l" },
+  -- Absolute path: GUI apps on macOS start without Nix on PATH. Both NixOS
+  -- and nix-darwin put fish here (programs.fish.enable).
+  default_prog = { "/run/current-system/sw/bin/fish", "-l" },
 
   adjust_window_size_when_changing_font_size = false,
 

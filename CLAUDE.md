@@ -25,7 +25,7 @@ Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 |--------------|----------------|
 | Terminal (WezTerm) | `wezterm/wezterm.lua` |
 | Editor (Neovim) | `nvim/init.lua` (config; language servers are enabled implicitly from whatever is on PATH, usually a project devShell), `home/modules/neovim.nix` (Neovim, plugins, tree-sitter grammars; also exported as `homeModules.neovim`) |
-| Shell (Zsh) | `zsh/zshrc` |
+| Shell (fish) | `fish/config.fish` |
 | Video player (mpv) | `mpv/mpv.conf` |
 | Shared HM config (git, SSH, symlinks) | `home/shared/default.nix` |
 
@@ -39,7 +39,7 @@ Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 
 **macOS** (laptop): hostname `darwin`, aarch64-darwin, nix-darwin + nix-homebrew, Determinate Nix (`nix.enable = false` — daemon managed externally)
 
-Both: user `woolw`, shell Zsh
+Both: user `woolw`, shell fish (NixOS login shell; on macOS zsh stays the login shell and WezTerm starts fish)
 
 ## Hardware
 - **GPU**: AMD Radeon RX 7900 XT (20GB VRAM) — **CRITICAL**: requires forced high performance mode via udev rule (`KERNEL=="card[0-9]*"` in `modules/amd-gpu.nix`) to prevent display artifacts at high refresh rates
@@ -72,7 +72,7 @@ Pre-commit hook auto-formats `.nix` files via `nixfmt`. CI (`.github/workflows/n
 
 ## Cross-Platform Design
 
-Pure config files (WezTerm, Neovim, Zsh, mpv) are symlinked via Home Manager — no Nix lock-in, same experience on NixOS and macOS. OS-specific modules stay separate. nix-darwin config lives in `hosts/darwin/`.
+Pure config files (WezTerm, Neovim, fish, mpv) are symlinked via Home Manager — no Nix lock-in, same experience on NixOS and macOS. OS-specific modules stay separate. nix-darwin config lives in `hosts/darwin/`.
 
 ## Docs
 

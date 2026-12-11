@@ -48,14 +48,14 @@
   # Both nixpkgs and HM track unstable; version numbers diverge cosmetically
   home.enableNixpkgsReleaseCheck = false;
 
-  # Zsh configuration (using pure zshrc from dotfiles)
-  programs.zsh = {
+  # Fish (config lives in the repo, sourced live so edits need no rebuild).
+  # HM also wires in direnv, nh's NH_FLAKE and other session variables.
+  programs.fish = {
     enable = true;
-    initContent = ''
-      # Source our cross-platform zshrc
-      if [ -f ~/dotfiles/zsh/zshrc ]; then
-        source ~/dotfiles/zsh/zshrc
-      fi
+    interactiveShellInit = ''
+      if test -f ~/dotfiles/fish/config.fish
+        source ~/dotfiles/fish/config.fish
+      end
     '';
   };
 

@@ -50,20 +50,20 @@ nix-rebuild
 ├── modules/                  # NixOS modules
 ├── home/                     # Home Manager configs
 │   ├── modules/              # Reusable HM modules (neovim)
-│   ├── shared/               # Cross-platform (git, ssh, zsh, neovim, wezterm)
+│   ├── shared/               # Cross-platform (git, ssh, fish, neovim, wezterm)
 │   ├── woolw/                # NixOS-specific (KDE Plasma, GTK)
 │   └── woolw-darwin/         # macOS-specific
 │
 ├── code/                     # Project scaffolding script for ~/code
 ├── docs/                     # Documented hardware/software issues
+├── fish/                     # Shell (cross-platform)
 ├── gitui/                    # Git TUI theme
 ├── hooks/                    # Git hooks
 ├── mpv/                      # Video player (cross-platform)
 ├── nvim/                     # Neovim editor (cross-platform)
 ├── wallpapers/
 ├── windows/                  # Unattended install for the dual-boot
-├── wezterm/                  # Terminal (cross-platform)
-└── zsh/                      # Shell (cross-platform)
+└── wezterm/                  # Terminal (cross-platform)
 ```
 
 ## Shell Aliases
@@ -72,7 +72,6 @@ nix-rebuild
 nix-rebuild  # Rebuild and switch (works on both platforms)
 nix-update   # Update flake inputs and rebuild
 nix-gc       # Garbage collect
-v            # Open neovim
 ```
 
 ## License
