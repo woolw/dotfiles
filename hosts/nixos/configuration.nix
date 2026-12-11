@@ -2,6 +2,7 @@
   pkgs,
   lib,
   inputs,
+  username,
   ...
 }:
 
@@ -167,9 +168,9 @@
   hardware.bluetooth.powerOnBoot = true;
 
   # User
-  users.users.woolw = {
+  users.users.${username} = {
     isNormalUser = true;
-    description = "woolw";
+    description = username;
     extraGroups = [
       "networkmanager"
       "wheel"

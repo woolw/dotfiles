@@ -6,8 +6,8 @@
 | To modify... | Edit this file |
 |--------------|----------------|
 | System packages, services | `hosts/nixos/configuration.nix` |
-| User packages, git, SSH | `home/woolw/home.nix` |
-| KDE Plasma (panels, theme, kwin) | `home/woolw/home.nix` (`programs.plasma`, via plasma-manager) |
+| User packages, git, SSH | `home/nixos/home.nix` |
+| KDE Plasma (panels, theme, kwin) | `home/nixos/home.nix` (`programs.plasma`, via plasma-manager) |
 | Gaming (Steam, etc.) | `modules/gaming.nix` |
 | GPU power management | `modules/amd-gpu.nix` |
 | Digital art apps, tablet | `modules/digital-art.nix` |
@@ -19,7 +19,7 @@
 | To modify... | Edit this file |
 |--------------|----------------|
 | System settings, Homebrew | `hosts/darwin/configuration.nix` |
-| User packages, git, SSH | `home/woolw-darwin/home.nix` |
+| User packages, git, SSH | `home/darwin/home.nix` |
 
 Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 
@@ -42,7 +42,7 @@ Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 
 **macOS** (laptop): hostname `darwin`, aarch64-darwin, nix-darwin + nix-homebrew, Determinate Nix (`nix.enable = false` — daemon managed externally)
 
-Both: user `woolw`, shell fish (NixOS login shell; on macOS zsh stays the login shell and WezTerm starts fish)
+Both: user `woolw` (set once as `username` in `flake.nix`), shell fish (NixOS login shell; on macOS zsh stays the login shell and WezTerm starts fish)
 
 ## Hardware
 - **GPU**: AMD Radeon RX 7900 XT (20GB VRAM) — **CRITICAL**: requires forced high performance mode via udev rule (`KERNEL=="card[0-9]*"` in `modules/amd-gpu.nix`) to prevent display artifacts at high refresh rates

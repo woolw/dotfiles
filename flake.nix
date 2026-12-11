@@ -60,6 +60,12 @@
       lanzaboote,
       ...
     }@inputs:
+    let
+      # The login user on every host: NixOS and nix-darwin accounts, Home
+      # Manager and Homebrew all take it from here (passed to every module as
+      # `username`).
+      username = "woolw";
+    in
     {
       # Reusable Home Manager modules (e.g. `inputs.dotfiles.homeModules.neovim`)
       homeModules.neovim = ./home/modules/neovim.nix;
@@ -67,7 +73,7 @@
       nixosConfigurations = {
         nixos = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
-          specialArgs = { inherit inputs; };
+          specialArgs = { inherit inputs username; };
           modules = [
             ./hosts/nixos/configuration.nix
             ./hosts/nixos/hardware-configuration.nix
@@ -84,9 +90,9 @@
             {
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = { inherit inputs; };
+              home-manager.extraSpecialArgs = { inherit inputs username; };
               home-manager.backupFileExtension = "bak";
-              home-manager.users.woolw = import ./home/woolw/home.nix;
+              home-manager.users.${username} = import ./home/nixos/home.nix;
             }
           ];
         };
@@ -95,7 +101,7 @@
       darwinConfigurations = {
         darwin = nix-darwin.lib.darwinSystem {
           system = "aarch64-darwin";
-          specialArgs = { inherit inputs; };
+          specialArgs = { inherit inputs username; };
           modules = [
             ./hosts/darwin/configuration.nix
             nix-homebrew.darwinModules.nix-homebrew
@@ -103,7 +109,7 @@
               nix-homebrew = {
                 enable = true;
                 enableRosetta = true;
-                user = "woolw";
+                user = username;
                 autoMigrate = true;
               };
             }
@@ -111,9 +117,9 @@
             {
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = { inherit inputs; };
+              home-manager.extraSpecialArgs = { inherit inputs username; };
               home-manager.backupFileExtension = "bak";
-              home-manager.users.woolw = import ./home/woolw-darwin/home.nix;
+              home-manager.users.${username} = import ./home/darwin/home.nix;
             }
           ];
         };

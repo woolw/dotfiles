@@ -51,8 +51,8 @@ nix-rebuild
 ├── home/                     # Home Manager configs
 │   ├── modules/              # Reusable HM modules (neovim)
 │   ├── shared/               # Cross-platform (git, ssh, fish, neovim, wezterm)
-│   ├── woolw/                # NixOS-specific (KDE Plasma, GTK)
-│   └── woolw-darwin/         # macOS-specific
+│   ├── nixos/                # NixOS-specific (KDE Plasma, GTK)
+│   └── darwin/               # macOS-specific
 │
 ├── code/                     # Project scaffolding script for ~/code
 ├── docs/                     # Documented hardware/software issues

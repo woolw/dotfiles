@@ -4,6 +4,7 @@
   pkgs,
   lib,
   inputs,
+  username,
   ...
 }:
 
@@ -24,8 +25,8 @@ in
     ../shared # Cross-platform config
   ];
 
-  home.username = "woolw";
-  home.homeDirectory = "/home/woolw";
+  home.username = username;
+  home.homeDirectory = "/home/${username}";
   home.stateVersion = "25.11";
 
   # Let Home Manager manage itself

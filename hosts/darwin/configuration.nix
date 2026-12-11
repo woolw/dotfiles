@@ -1,4 +1,9 @@
-{ pkgs, inputs, ... }:
+{
+  pkgs,
+  inputs,
+  username,
+  ...
+}:
 
 {
   nixpkgs.config.allowUnfree = true;
@@ -14,7 +19,7 @@
 
   security.pam.services.sudo_local.touchIdAuth = true;
 
-  system.primaryUser = "woolw";
+  system.primaryUser = username;
 
   system.stateVersion = 5;
 
@@ -78,8 +83,8 @@
     python3
   ];
 
-  users.users.woolw = {
-    name = "woolw";
-    home = "/Users/woolw";
+  users.users.${username} = {
+    name = username;
+    home = "/Users/${username}";
   };
 }
