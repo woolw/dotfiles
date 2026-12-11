@@ -15,8 +15,8 @@ let
   # login (a race with plasmashell startup that can leave the default
   # wallpaper) and leaving GC-able stale paths in the applet config.
   wallpaperImage = builtins.path {
-    path = ../../wallpapers/od_nixos.png;
-    name = "od_nixos.png";
+    path = ../../wallpapers/od_nixos_rust.png;
+    name = "od_nixos_rust.png";
   };
 in
 {

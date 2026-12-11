@@ -219,7 +219,7 @@
       mkdir -p $out/share/sddm/themes
       cp -r ${pkgs.kdePackages.plasma-desktop}/share/sddm/themes/breeze $out/share/sddm/themes/breeze-nixos
       chmod -R u+w $out/share/sddm/themes/breeze-nixos
-      sed -i "s|^background=.*|background=${../wallpapers/od_nixos.png}|" \
+      sed -i "s|^background=.*|background=${../wallpapers/od_nixos_rust.png}|" \
         $out/share/sddm/themes/breeze-nixos/theme.conf
     '')
 
