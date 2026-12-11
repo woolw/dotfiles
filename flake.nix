@@ -70,33 +70,42 @@
       # Reusable Home Manager modules (e.g. `inputs.dotfiles.homeModules.neovim`)
       homeModules.neovim = ./home/modules/neovim.nix;
 
-      nixosConfigurations = {
-        nixos = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = { inherit inputs username; };
-          modules = [
-            ./hosts/nixos/configuration.nix
-            ./hosts/nixos/hardware-configuration.nix
-            ./modules/disk-layout.nix
-            ./modules/amd-gpu.nix
-            ./modules/digital-art.nix
-            ./modules/gaming.nix
-            ./modules/secure-boot.nix
-            nix-flatpak.nixosModules.nix-flatpak
-            lanzaboote.nixosModules.lanzaboote
+      # Every folder in hosts/ with a hardware-configuration.nix is a NixOS
+      # host, named after the folder; `nix run .#setup` creates one for a new
+      # machine. hosts/<name>/configuration.nix holds what's specific to it,
+      # the rest comes from the modules below.
+      nixosConfigurations =
+        let
+          inherit (nixpkgs) lib;
+          isHost =
+            name: type: type == "directory" && builtins.pathExists ./hosts/${name}/hardware-configuration.nix;
+          hosts = lib.filterAttrs isHost (builtins.readDir ./hosts);
+        in
+        lib.mapAttrs (
+          name: _:
+          lib.nixosSystem {
+            specialArgs = { inherit inputs username; };
+            modules = [
+              ./hosts/${name}/configuration.nix
+              ./hosts/${name}/hardware-configuration.nix
+              ./modules/base.nix
+              ./modules/disk-layout.nix
+              ./modules/secure-boot.nix
+              nix-flatpak.nixosModules.nix-flatpak
+              lanzaboote.nixosModules.lanzaboote
 
-            # Home Manager integration
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = { inherit inputs username; };
-              home-manager.backupFileExtension = "bak";
-              home-manager.users.${username} = import ./home/nixos/home.nix;
-            }
-          ];
-        };
-      };
+              # Home Manager integration
+              home-manager.nixosModules.home-manager
+              {
+                home-manager.useGlobalPkgs = true;
+                home-manager.useUserPackages = true;
+                home-manager.extraSpecialArgs = { inherit inputs username; };
+                home-manager.backupFileExtension = "bak";
+                home-manager.users.${username} = import ./home/nixos/home.nix;
+              }
+            ];
+          }
+        ) hosts;
 
       darwinConfigurations = {
         darwin = nix-darwin.lib.darwinSystem {
