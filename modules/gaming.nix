@@ -4,12 +4,14 @@
   # Steam
   programs.steam = {
     enable = true;
-    remotePlay.openFirewall = true;
+    remotePlay.openFirewall = true; # Steam Frame streaming
+    # GE-Proton from nixpkgs (shows up in Steam as "GE-Proton"), updated with
+    # the flake instead of downloaded unpinned by protonup-qt
+    extraCompatPackages = [ pkgs.proton-ge-bin ];
   };
 
   # Gaming utilities
   environment.systemPackages = with pkgs; [
-    protonup-qt # GUI tool to manage Proton-GE installations
     mangohud
     gamescope
   ];
