@@ -173,7 +173,6 @@
     extraGroups = [
       "networkmanager"
       "wheel"
-      "input"
       "gamemode" # lets gamemoded use its polkit rules
     ];
     shell = pkgs.fish;
