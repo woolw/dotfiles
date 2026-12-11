@@ -86,18 +86,19 @@ case "$OSTYPE" in
       done
       echo "warning: DP-1 not connected, skipping EDID capture (pinning disabled this build)" >&2
     }
-    alias nix-rebuild='_nixos-capture-edid; sudo nixos-rebuild switch --flake ~/dotfiles#nixos'
-    alias nix-update='_nixos-capture-edid; cd ~/dotfiles && nix flake update && sudo nixos-rebuild switch --flake .#nixos'
-    alias nix-gc='_nixos-capture-edid; sudo nix-collect-garbage -d && sudo nixos-rebuild boot --flake ~/dotfiles#nixos'
+    # nh elevates with sudo itself; don't prefix it
+    alias nix-rebuild='_nixos-capture-edid; nh os switch ~/dotfiles -H nixos'
+    alias nix-update='_nixos-capture-edid; nh os switch --update ~/dotfiles -H nixos'
+    alias nix-gc='_nixos-capture-edid; nh clean all && nh os boot ~/dotfiles -H nixos'
     alias nixos-uefi='systemctl reboot --firmware-setup'
     # One-shot reboot into the Windows dual-boot (systemd-boot auto-detected entry)
     alias reboot-windows='systemctl reboot --boot-loader-entry=auto-windows'
     ;;
   darwin*)
     alias ls='ls -G -h'
-    alias nix-rebuild='sudo darwin-rebuild switch --flake ~/dotfiles#darwin'
-    alias nix-update='cd ~/dotfiles && nix flake update && sudo darwin-rebuild switch --flake .#darwin && brew upgrade'
-    alias nix-gc='sudo nix-collect-garbage -d'
+    alias nix-rebuild='nh darwin switch ~/dotfiles -H darwin'
+    alias nix-update='nh darwin switch --update ~/dotfiles -H darwin && brew upgrade'
+    alias nix-gc='nh clean all'
     ;;
 esac
 

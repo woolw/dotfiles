@@ -1,6 +1,6 @@
 # Cross-platform Home Manager configuration
 # Shared between NixOS and nix-darwin
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   # Neovim: editor, plugins and config (reusable, see the module header)
@@ -35,6 +35,14 @@
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
+  };
+
+  # nh: rebuild/clean wrapper with nix-output-monitor build output and a
+  # closure diff before activation. NH_FLAKE lets bare `nh os switch` /
+  # `nh darwin switch` find this repo.
+  programs.nh = {
+    enable = true;
+    flake = "${config.home.homeDirectory}/dotfiles";
   };
 
   # Both nixpkgs and HM track unstable; version numbers diverge cosmetically
