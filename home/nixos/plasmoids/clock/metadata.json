@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "woolw" }],
+    "Category": "Date and Time",
+    "Description": "Bold time beside a smaller, dimmer ISO date, with a calendar on click",
+    "Icon": "preferences-system-time",
+    "Id": "dev.woolw.clock",
+    "License": "MIT",
+    "Name": "Time and Date",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

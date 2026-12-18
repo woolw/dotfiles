@@ -260,16 +260,9 @@ in
           }
           "org.kde.plasma.marginsseparator"
           "org.kde.plasma.systemtray"
-          {
-            digitalClock = {
-              time.format = "24h";
-              date = {
-                enable = true;
-                position = "besideTime";
-                format = "isoDate";
-              };
-            };
-          }
+          # Own clock widget (home/nixos/plasmoids/clock): bold HH:mm beside a
+          # smaller, dimmer yyyy-MM-dd, which the stock clock can't style
+          "dev.woolw.clock"
         ];
       }
     ];
@@ -294,6 +287,9 @@ in
   };
 
   home.file.".local/share/empty-desktop/.keep".text = "";
+
+  # Own panel widgets, found by Plasma under their plugin Id
+  home.file.".local/share/plasma/plasmoids/dev.woolw.clock".source = ./plasmoids/clock;
 
   # KRunner's window icon is looked up by theme name "krunner" (see
   # org.kde.krunner.desktop), resolved via Plasma's active icon theme
