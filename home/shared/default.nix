@@ -108,7 +108,18 @@
 
     ripgrep
     fd
-    gitui # git TUI
+    # git TUI, patched for two things its theme can't do: the status tab
+    # stacks the file lists above the diff instead of beside it, and the
+    # diff's @@ hunk headers are bright cyan instead of the disabled grey.
+    (gitui.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace src/tabs/status.rs \
+          --replace-fail "Direction::Horizontal" "Direction::Vertical"
+        sed -i '/DiffLineType::Header => Style::default()/{n;s/self\.disabled_fg/Color::LightCyan/}' \
+          src/ui/style.rs
+        grep -q "Color::LightCyan" src/ui/style.rs
+      '';
+    }))
     gh # GitHub CLI
   ];
 }

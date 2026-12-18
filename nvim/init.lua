@@ -53,13 +53,10 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 -- [[ Theme ]] -----------------------------------------------------------------
 
--- One Dark with the editor background flattened to pure black for OLED,
--- same as BreezeDarkOled.colors; the rest of the palette is untouched.
-require("onedark").setup({
-  style = "dark",
-  colors = { bg0 = "#000000" },
-})
-require("onedark").load()
+-- Srcery with the editor background flattened to pure black for OLED, same
+-- as the KDE colour scheme and WezTerm; the rest of the palette is untouched.
+vim.g.srcery_background = "#000000"
+vim.cmd.colorscheme("srcery")
 
 -- [[ Tree-sitter ]] -----------------------------------------------------------
 

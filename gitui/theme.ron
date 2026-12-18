@@ -1,18 +1,21 @@
-// OneDark-based overrides for gitui's default theme.
-// Only values that differ from the built-in defaults need to be listed
+// Srcery overrides for gitui's default theme; everything else follows the
+// terminal's Srcery palette. Only values that differ from the built-in
+// defaults need to be listed
 // (see https://github.com/gitui-org/gitui/blob/master/THEMES.md).
 (
     // Current-line highlight: default Blue bg / White fg is too saturated
     // and collides with the command bar below (also Blue by default).
-    selection_bg: Some("#3e4451"),
+    selection_bg: Some("#303030"),
     selection_fg: Some("#ffffff"),
 
     // Bottom command/help bar
-    command_fg: Some("#abb2bf"),
-    cmdbar_bg: Some("#31353f"),
-    disabled_fg: Some("#5c6370"),
+    command_fg: Some("#fce8c3"),
+    cmdbar_bg: Some("#1c1b19"),
+    disabled_fg: Some("#918175"),
 
-    // Branch name (shown in the bottom status area) — default LightYellow
-    // is the "bright yellow" that was unreadable.
-    branch_fg: Some("#61afef"),
+    // Branch name (shown in the bottom status area)
+    branch_fg: Some("#fbb829"),
+
+    // Title of the focused panel
+    block_title_focused: Some("#fbb829"),
 )

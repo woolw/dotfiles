@@ -8,16 +8,25 @@ local config = {
     "JetBrainsMono Nerd Font",
   }),
   font_size = 12,
-  color_scheme = "OneDark (base16)",
-  -- Flatten just the background to pure black for OLED, same approach as
-  -- BreezeDarkOled.colors — everything else stays OneDark's stock palette.
+  -- Srcery (https://srcery.sh) on pure black for OLED, matching the KDE
+  -- colour scheme (home/nixos/SrceryOled.colors)
   colors = {
+    foreground = "#fce8c3",
     background = "#000000",
+    cursor_bg = "#fbb829",
+    cursor_fg = "#000000",
+    cursor_border = "#fbb829",
+    selection_fg = "#fce8c3",
+    selection_bg = "#303030",
+    scrollbar_thumb = "#303030",
+    split = "#303030",
+    ansi = { "#1c1b19", "#ef2f27", "#519f50", "#fbb829", "#2c78bf", "#e02c6d", "#0aaeb3", "#baa67f" },
+    brights = { "#918175", "#f75341", "#98bc37", "#fed06e", "#68a8e4", "#ff5c8f", "#2be4d0", "#fce8c3" },
     tab_bar = {
       background = "#000000",
-      active_tab = { bg_color = "#282c34", fg_color = "#abb2bf" },
-      inactive_tab = { bg_color = "#000000", fg_color = "#5c6370" },
-      inactive_tab_hover = { bg_color = "#1e2127", fg_color = "#abb2bf" },
+      active_tab = { bg_color = "#303030", fg_color = "#fce8c3" },
+      inactive_tab = { bg_color = "#000000", fg_color = "#918175" },
+      inactive_tab_hover = { bg_color = "#1c1b19", fg_color = "#fce8c3" },
     },
   },
 
@@ -158,8 +167,8 @@ local function worktrees(repo)
   return paths
 end
 
--- OneDark colours for the switcher rows
-local c = { fg = "#abb2bf", dim = "#5c6370", green = "#98c379", blue = "#61afef", purple = "#c678dd" }
+-- Srcery colours for the switcher rows
+local c = { fg = "#fce8c3", dim = "#918175", green = "#98bc37", blue = "#68a8e4", magenta = "#ff5c8f" }
 local icon = {
   open = "●",
   project = wezterm.nerdfonts.md_folder,
@@ -214,7 +223,7 @@ local function workspace_switcher(window, pane)
     current = { icon.open, c.green, "current" },
     open = { icon.open, c.blue, "open" },
     project = { icon.project, c.dim, "" },
-    worktree = { icon.worktree, c.purple, "" },
+    worktree = { icon.worktree, c.magenta, "" },
   }
   local choices, targets = {}, {}
   for _, row in ipairs(rows) do
@@ -311,14 +320,14 @@ end
 
 wezterm.on("update-status", function(window, pane)
   window:set_left_status(wezterm.format({
-    { Foreground = { Color = "#61afef" } },
+    { Foreground = { Color = "#fbb829" } },
     { Attribute = { Intensity = "Bold" } },
     { Text = "  " .. window:active_workspace() .. "  " },
   }))
   local cwd = pane_cwd(pane)
   local branch = cwd and git_branch(cwd)
   window:set_right_status(branch and wezterm.format({
-    { Foreground = { Color = "#c678dd" } },
+    { Foreground = { Color = "#ff5c8f" } },
     { Text = wezterm.nerdfonts.dev_git_branch .. " " .. branch .. "  " },
   }) or "")
 end)

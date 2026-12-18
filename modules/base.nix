@@ -219,9 +219,12 @@
       mkdir -p $out/share/sddm/themes
       cp -r ${pkgs.kdePackages.plasma-desktop}/share/sddm/themes/breeze $out/share/sddm/themes/breeze-nixos
       chmod -R u+w $out/share/sddm/themes/breeze-nixos
-      sed -i "s|^background=.*|background=${../wallpapers/od_nixos_rust.png}|" \
+      sed -i "s|^background=.*|background=${../wallpapers/srcery_doors.png}|" \
         $out/share/sddm/themes/breeze-nixos/theme.conf
     '')
+    # KWin effect: rounded window corners and an outline on the active
+    # window (configured in home/nixos/home.nix)
+    kde-rounded-corners
 
     # Browsers & Communication (Brave is a Flatpak, see services.flatpak.packages)
     discord

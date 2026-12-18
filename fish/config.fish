@@ -49,11 +49,18 @@ switch (uname)
         end
         # plasma-manager writes desktop and panel settings on a rebuild, but
         # applies them with scripts that normally run at login. Running them
-        # now only reruns the ones that changed since their last run.
+        # now only reruns the ones that changed since their last run. KWin
+        # reads kwinrc (effects, window rules) only at login, so it is told
+        # to reload it as well. The rounded-corners effect keeps the colours
+        # it loaded with, so it is reloaded on top.
         function _plasma_apply
             set -l scripts ~/.local/share/plasma-manager/run_all.sh
             if set -q KDE_FULL_SESSION; and test -x $scripts
                 $scripts >/dev/null
+                qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1
+                for call in unloadEffect loadEffect
+                    qdbus org.kde.KWin /Effects org.kde.kwin.Effects.$call kwin4_effect_shapecorners >/dev/null 2>&1
+                end
             end
         end
         function nix-gc

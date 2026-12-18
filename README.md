@@ -12,7 +12,7 @@ Personal Nix configurations with flakes and Home Manager.
 - Flake-based configuration
 - Home Manager for user-level configs
 - Cross-platform shell, editor, and terminal configs
-- **One Dark Pro** theme
+- **Srcery** theme on true black (OLED), across KDE, WezTerm, Neovim and gitui
 - KDE Plasma desktop (declarative via plasma-manager)
 
 ## Quick Start

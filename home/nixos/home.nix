@@ -15,8 +15,8 @@ let
   # login (a race with plasmashell startup that can leave the default
   # wallpaper) and leaving GC-able stale paths in the applet config.
   wallpaperImage = builtins.path {
-    path = ../../wallpapers/od_nixos_rust.png;
-    name = "od_nixos_rust.png";
+    path = ../../wallpapers/srcery_doors.png;
+    name = "srcery_doors.png";
   };
 in
 {
@@ -72,7 +72,8 @@ in
     };
     iconTheme = {
       name = "Papirus-Dark";
-      package = pkgs.papirus-icon-theme;
+      # Folders in Srcery orange, like the KDE accent
+      package = pkgs.papirus-icon-theme.override { color = "orange"; };
     };
     cursorTheme = {
       name = "breeze_cursors";
@@ -133,7 +134,7 @@ in
       plasmashell."manage activities" = [ ];
     };
     workspace = {
-      colorScheme = "BreezeDarkOled";
+      colorScheme = "SrceryOled";
       iconTheme = "breeze-dark";
       wallpaper = wallpaperImage;
       wallpaperFillMode = "preserveAspectCrop";
@@ -143,6 +144,31 @@ in
     # this is what shows on the lock screen after inactivity/sleep/resume,
     # and defaults to Breeze's own stock wallpaper unless set explicitly.
     kscreenlocker.appearance.wallpaper = wallpaperImage;
+
+    # Rounded corners and a Srcery orange outline on the active window
+    # (kde-rounded-corners, installed in modules/base.nix). Maximized and
+    # fullscreen windows keep square corners and no outline (the effect's
+    # defaults), so games are left alone. KWin only picks up a newly enabled
+    # effect at login or on `qdbus org.kde.KWin /KWin reconfigure`.
+    configFile.kwinrc = {
+      Plugins.kwin4_effect_shapecornersEnabled = true;
+      "Round-Corners" = {
+        Size = 10;
+        InactiveCornerRadius = 10;
+        # 1 px is barely visible on a 32" 4K screen at 100% scaling
+        OutlineThickness = 2;
+        OutlineColor = "255,95,0";
+        InactiveOutlineThickness = 2;
+        InactiveOutlineColor = "38,38,38";
+        # The effect draws a second, white outline by default
+        SecondOutlineThickness = 0;
+        InactiveSecondOutlineThickness = 0;
+        # Polonium tiles every window, and the effect skips tiled ones by
+        # default
+        DisableRoundTile = false;
+        DisableOutlineTile = false;
+      };
+    };
 
     panels = [
       {
@@ -175,7 +201,7 @@ in
               sensors = [
                 {
                   name = "cpu/all/usage";
-                  color = "61,174,233";
+                  color = "104,168,228"; # Srcery bright blue
                   label = "CPU %";
                 }
               ];
@@ -201,7 +227,7 @@ in
               sensors = [
                 {
                   name = "gpu/gpu0/usage";
-                  color = "209,17,65";
+                  color = "247,83,65"; # Srcery bright red
                   label = "GPU %";
                 }
               ];
@@ -221,7 +247,7 @@ in
               sensors = [
                 {
                   name = "memory/physical/usedPercent";
-                  color = "39,174,96";
+                  color = "152,188,55"; # Srcery bright green
                   label = "RAM %";
                 }
               ];
@@ -277,11 +303,31 @@ in
   home.file.".local/share/icons/breeze-dark/preferences/32/krunner.svg".source =
     "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg";
 
-  # Breeze Dark with a pure black Window colorset instead of its default
-  # dark grey (32,35,38) — the Plasma panel background is drawn from this
-  # colorset, and there's no other supported way to flatten just the panel
-  # to true black for OLED. Referenced above as workspace.colorScheme.
-  home.file.".local/share/color-schemes/BreezeDarkOled.colors".source = ./BreezeDarkOled.colors;
+  # Srcery colours with a pure black Window colorset: the Plasma panel
+  # background is drawn from it, and there's no other supported way to
+  # flatten just the panel to true black for OLED. Referenced above as
+  # workspace.colorScheme.
+  home.file.".local/share/color-schemes/SrceryOled.colors".source = ./SrceryOled.colors;
+
+  # WezTerm's own launcher entry (used by the panel), with every window in
+  # its own process. A running WezTerm shows only the windows of its active
+  # workspace, so a window added to it would hide whenever another window
+  # switches workspace. Separate processes don't share workspaces.
+  xdg.desktopEntries."org.wezfurlong.wezterm" = {
+    name = "WezTerm";
+    comment = "Wez's Terminal Emulator";
+    icon = "org.wezfurlong.wezterm";
+    exec = "wezterm start --always-new-process --cwd .";
+    categories = [
+      "System"
+      "TerminalEmulator"
+      "Utility"
+    ];
+    settings = {
+      StartupWMClass = "org.wezfurlong.wezterm";
+      Keywords = "shell;prompt;command;commandline;cmd;";
+    };
+  };
 
   # NixOS-specific packages
   home.packages = with pkgs; [

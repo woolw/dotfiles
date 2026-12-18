@@ -52,7 +52,7 @@
       conform-nvim
       gitsigns-nvim
       mini-nvim
-      onedark-nvim
+      srcery-vim
       snacks-nvim
     ];
     # The picker searches with ripgrep and fd

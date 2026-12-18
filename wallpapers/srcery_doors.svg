@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1920 1080">
+  <!-- Endless doors: nested doorways receding into starry space, with tiny
+       NixOS snowflakes among the stars. Srcery bright white #fce8c3 and blue
+       #2c78bf on true black. Render: rsvg-convert srcery_doors.svg -o srcery_doors.png -->
+  <defs>
+    <g id="flake" transform="translate(-1288 -724)">
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526"/>
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526" transform="rotate(60 1288 724)"/>
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526" transform="rotate(120 1288 724)"/>
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526" transform="rotate(180 1288 724)"/>
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526" transform="rotate(240 1288 724)"/>
+      <polygon points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526" transform="rotate(300 1288 724)"/>
+    </g>
+    <path id="door" d="M680 940V420A280 280 0 0 1 1240 420V940"/>
+    <path id="door-inner" d="M705 940V420A255 255 0 0 1 1215 420V940"/>
+    <polygon id="keystone" points="960,122 978,140 960,158 942,140"/>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#000000"/>
+
+  <!-- Sky: dot stars and snowflake stars -->
+  <g fill="#fce8c3" opacity="0.45">
+    <circle cx="120" cy="90" r="1.5"/><circle cx="520" cy="70" r="1.2"/><circle cx="1650" cy="190" r="1.4"/>
+    <circle cx="1830" cy="110" r="1.8"/><circle cx="90" cy="420" r="1.6"/><circle cx="1700" cy="640" r="1.2"/>
+    <circle cx="380" cy="400" r="1.1"/><circle cx="1760" cy="300" r="1.5"/><circle cx="420" cy="880" r="1.3"/>
+  </g>
+  <g opacity="0.75">
+    <use href="#flake" fill="#fce8c3" transform="translate(310 210) rotate(10) scale(0.03)"/>
+    <use href="#flake" fill="#2c78bf" transform="translate(1420 60) rotate(-12) scale(0.025)"/>
+    <use href="#flake" fill="#fce8c3" transform="translate(260 600) rotate(20) scale(0.04)"/>
+    <use href="#flake" fill="#2c78bf" transform="translate(1560 820) rotate(5) scale(0.035)"/>
+    <use href="#flake" fill="#fce8c3" transform="translate(1880 520) rotate(-20) scale(0.025)"/>
+    <use href="#flake" fill="#fce8c3" transform="translate(1500 420) rotate(15) scale(0.03)"/>
+    <use href="#flake" fill="#2c78bf" transform="translate(150 980) rotate(-8) scale(0.03)"/>
+    <use href="#flake" fill="#fce8c3" transform="translate(1790 930) rotate(25) scale(0.02)"/>
+  </g>
+
+  <!-- Floor: lines toward the vanishing point, ending at the last door, and a
+       cross line at the base of every door -->
+  <g stroke="#262626" stroke-width="1.5" fill="none">
+    <path d="M0 1080L866 610.9M420 1080L907.1 610.9M760 1080L940.4 610.9M1160 1080L979.6 610.9M1500 1080L1012.9 610.9M1920 1080L1054 610.9"/>
+    <path d="M480 940H1440M576 864H1344M652.8 803.2H1267.2M714.2 754.6H1205.8M763.2 715.8H1156.8M802.6 684.6H1117.4M834.2 659.6H1085.8M859.2 639.8H1060.8M879.4 623.8H1040.6M895.7 610.9H1024.3"/>
+  </g>
+
+
+  <!-- Doors, each 0.8x the previous, alternating colours and fading -->
+  <g fill="none" stroke-width="4">
+    <g stroke="#fce8c3">
+      <use href="#door"/><use href="#door-inner" stroke-width="1.5" opacity="0.55"/><use href="#keystone" fill="#fce8c3" stroke="none"/>
+    </g>
+    <g stroke="#2c78bf" opacity="0.9" transform="translate(960 560) scale(0.8) translate(-960 -560)">
+      <use href="#door" stroke-width="5"/><use href="#door-inner" stroke-width="1.9" opacity="0.55"/><use href="#keystone" fill="#2c78bf" stroke="none"/>
+    </g>
+    <g stroke="#fce8c3" opacity="0.8" transform="translate(960 560) scale(0.64) translate(-960 -560)">
+      <use href="#door" stroke-width="6.25"/><use href="#door-inner" stroke-width="2.3" opacity="0.55"/><use href="#keystone" fill="#fce8c3" stroke="none"/>
+    </g>
+    <g stroke="#2c78bf" opacity="0.72" transform="translate(960 560) scale(0.512) translate(-960 -560)">
+      <use href="#door" stroke-width="7.8"/><use href="#door-inner" stroke-width="2.9" opacity="0.55"/><use href="#keystone" fill="#2c78bf" stroke="none"/>
+    </g>
+    <g stroke="#fce8c3" opacity="0.64" transform="translate(960 560) scale(0.41) translate(-960 -560)">
+      <use href="#door" stroke-width="7.3"/><use href="#keystone" fill="#fce8c3" stroke="none"/>
+    </g>
+    <g stroke="#2c78bf" opacity="0.56" transform="translate(960 560) scale(0.328) translate(-960 -560)">
+      <use href="#door" stroke-width="9.1"/><use href="#keystone" fill="#2c78bf" stroke="none"/>
+    </g>
+    <g stroke="#fce8c3" opacity="0.48" transform="translate(960 560) scale(0.262) translate(-960 -560)">
+      <use href="#door" stroke-width="9.5"/><use href="#keystone" fill="#fce8c3" stroke="none"/>
+    </g>
+    <g stroke="#2c78bf" opacity="0.4" transform="translate(960 560) scale(0.21) translate(-960 -560)">
+      <use href="#door" stroke-width="11.9"/><use href="#keystone" fill="#2c78bf" stroke="none"/>
+    </g>
+    <g stroke="#fce8c3" opacity="0.34" transform="translate(960 560) scale(0.168) translate(-960 -560)">
+      <use href="#door" stroke-width="11.9"/><use href="#keystone" fill="#fce8c3" stroke="none"/>
+    </g>
+    <g stroke="#2c78bf" opacity="0.28" transform="translate(960 560) scale(0.134) translate(-960 -560)">
+      <use href="#door" stroke-width="14.9"/><use href="#keystone" fill="#2c78bf" stroke="none"/>
+    </g>
+  </g>
+
+  <!-- The star at the end -->
+  <polygon points="960,530 966,554 990,560 966,566 960,590 954,566 930,560 954,554" fill="#fce8c3"/>
+</svg>
