@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "woolw" }],
+    "Category": "System Information",
+    "Description": "CPU, GPU and RAM load as a dim label and a bold coloured value",
+    "Icon": "utilities-system-monitor",
+    "Id": "dev.woolw.monitors",
+    "License": "MIT",
+    "Name": "System Load",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

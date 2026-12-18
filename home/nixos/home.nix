@@ -193,71 +193,10 @@ in
               ];
             };
           }
-          {
-            systemMonitor = {
-              title = "CPU";
-              displayStyle = "org.kde.ksysguard.textonly";
-              showTitle = true;
-              sensors = [
-                {
-                  name = "cpu/all/usage";
-                  color = "104,168,228"; # Srcery bright blue
-                  label = "CPU %";
-                }
-              ];
-              # totalSensors/textOnlySensors go through plasma-manager's
-              # toEscapedList, which double-escapes quotes (writes literal
-              # `\\"` into the ini instead of `"`), leaving the widget with
-              # zero parseable sensors. `settings` bypasses that broken path
-              # since it isn't pre-escaped, so this is the actual fix, not a
-              # duplicate of the above.
-              settings.Sensors = {
-                highPrioritySensorIds = ''["cpu/all/usage"]'';
-                totalSensors = ''["cpu/all/usage"]'';
-                lowPrioritySensorIds = ''["cpu/all/averageTemperature", "cpu/all/averageFrequency"]'';
-              };
-            };
-          }
-          "org.kde.plasma.marginsseparator"
-          {
-            systemMonitor = {
-              title = "GPU";
-              displayStyle = "org.kde.ksysguard.textonly";
-              showTitle = true;
-              sensors = [
-                {
-                  name = "gpu/gpu0/usage";
-                  color = "247,83,65"; # Srcery bright red
-                  label = "GPU %";
-                }
-              ];
-              settings.Sensors = {
-                highPrioritySensorIds = ''["gpu/gpu0/usage"]'';
-                totalSensors = ''["gpu/gpu0/usage"]'';
-                lowPrioritySensorIds = ''["gpu/gpu0/temperature"]'';
-              };
-            };
-          }
-          "org.kde.plasma.marginsseparator"
-          {
-            systemMonitor = {
-              title = "RAM";
-              displayStyle = "org.kde.ksysguard.textonly";
-              showTitle = true;
-              sensors = [
-                {
-                  name = "memory/physical/usedPercent";
-                  color = "152,188,55"; # Srcery bright green
-                  label = "RAM %";
-                }
-              ];
-              settings.Sensors = {
-                highPrioritySensorIds = ''["memory/physical/usedPercent"]'';
-                totalSensors = ''["memory/physical/usedPercent"]'';
-                lowPrioritySensorIds = ''["memory/physical/used", "memory/physical/total"]'';
-              };
-            };
-          }
+          # Own monitor widget (home/nixos/plasmoids/monitors): CPU, GPU and
+          # RAM load as a dim label and a bold value in a Srcery colour,
+          # which the stock text-only system monitor can't style
+          "dev.woolw.monitors"
           "org.kde.plasma.marginsseparator"
           "org.kde.plasma.systemtray"
           # Own clock widget (home/nixos/plasmoids/clock): bold HH:mm beside a
@@ -290,6 +229,7 @@ in
 
   # Own panel widgets, found by Plasma under their plugin Id
   home.file.".local/share/plasma/plasmoids/dev.woolw.clock".source = ./plasmoids/clock;
+  home.file.".local/share/plasma/plasmoids/dev.woolw.monitors".source = ./plasmoids/monitors;
 
   # KRunner's window icon is looked up by theme name "krunner" (see
   # org.kde.krunner.desktop), resolved via Plasma's active icon theme

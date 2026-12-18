@@ -36,16 +36,40 @@ end
 # --- OS-specific ---
 switch (uname)
     case Linux
-        # Rebuilds capture the monitor EDID first (scripts/capture-edid); nh
-        # elevates with sudo itself, so don't prefix it. After a switch, Plasma
-        # settings are applied right away instead of at the next login.
+        # Rebuilds capture the monitor EDID first (scripts/capture-edid), build
+        # with nh (build tree and package diff), then activate quietly: nh
+        # always prints the whole activation log, so _nixos_switch shows it
+        # only if activation fails. Don't prefix with sudo; it asks itself.
+        # After a switch, Plasma settings are applied right away instead of at
+        # the next login.
         function nix-rebuild
             ~/dotfiles/scripts/capture-edid
-            nh os switch ~/dotfiles -H nixos $argv; and _plasma_apply
+            _nixos_switch $argv
         end
         function nix-update
             ~/dotfiles/scripts/capture-edid
-            nh os switch --update ~/dotfiles -H nixos $argv; and _plasma_apply
+            _nixos_switch --update $argv
+        end
+        function _nixos_switch
+            set -l dir (mktemp -d)
+            set -l system $dir/result
+            set -l log $dir/activation.log
+            nh os build ~/dotfiles -H nixos --out-link $system $argv; or begin
+                rm -rf $dir
+                return 1
+            end
+            if sudo nix-env --profile /nix/var/nix/profiles/system --set $system >$log 2>&1
+                and sudo $system/bin/switch-to-configuration switch >>$log 2>&1
+                echo "✓ Switched to the new configuration"
+                rm -rf $dir
+                _plasma_apply
+            else
+                set -l status_code $status
+                cat $log
+                echo "✗ Activation failed (log above, kept at $log)"
+                rm -f $system
+                return $status_code
+            end
         end
         # plasma-manager writes desktop and panel settings on a rebuild, but
         # applies them with scripts that normally run at login. Running them
@@ -60,6 +84,16 @@ switch (uname)
                 qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1
                 for call in unloadEffect loadEffect
                     qdbus org.kde.KWin /Effects org.kde.kwin.Effects.$call kwin4_effect_shapecorners >/dev/null 2>&1
+                end
+                # plasmashell keeps the widget code it loaded first, so it is
+                # restarted when one of the own widgets (home/nixos/plasmoids)
+                # changed since the last rebuild
+                set -l widgets (path resolve ~/.local/share/plasma/plasmoids/dev.woolw.* | string join " ")
+                set -l state ~/.local/state/plasma-own-widgets
+                if test "$widgets" != "$(cat $state 2>/dev/null)"
+                    systemctl --user restart plasma-plasmashell
+                    mkdir -p (path dirname $state)
+                    echo $widgets >$state
                 end
             end
         end
