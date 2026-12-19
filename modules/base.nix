@@ -43,6 +43,18 @@
 
   # Networking (the hostname is set per host)
   networking.networkmanager.enable = true;
+
+  # Proton VPN's official app; it sets up its connections in NetworkManager
+  # and keeps the login in the system keyring (KWallet). The strict
+  # reverse-path check would drop the replies on a VPN that takes over the
+  # default route.
+  networking.firewall.checkReversePath = "loose";
+
+  # KDE Connect (Android phone): notifications, clipboard, files, remote
+  # input. Also opens its ports (1714-1764). It runs in the background and is
+  # paired in System Settings; no tray icon, so the tray stays minimal.
+  programs.kdeconnect.enable = true;
+
   # Locale
   time.timeZone = "Europe/Berlin";
   i18n.defaultLocale = "en_US.UTF-8";
@@ -190,6 +202,7 @@
     # Browsers & Communication (Brave is a Flatpak, see services.flatpak.packages)
     discord
     signal-desktop
+    protonvpn-gui # official Proton VPN app (see networking above)
 
     # Development & Editors
     wezterm
