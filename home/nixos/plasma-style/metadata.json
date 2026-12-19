@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Authors": [{ "Name": "woolw" }],
-    "Description": "Breeze with an underlined instead of filled active task, for the Srcery OLED colour scheme",
+    "Description": "Breeze with an underlined instead of filled active task and solid popups, for the Srcery OLED colour scheme",
     "Id": "srcery-oled",
     "License": "LGPL",
     "Name": "Srcery OLED",

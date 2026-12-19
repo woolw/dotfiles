@@ -25,6 +25,27 @@ function fish_prompt
         (set_color normal) ' '
 end
 
+# --- Notifications ---
+# When a command that ran for 10 s or more finishes, tell WezTerm through the
+# "notify" user variable; wezterm/wezterm.lua turns it into a desktop
+# notification while its window isn't focused. Full-screen and interactive
+# programs are skipped: leaving them isn't news.
+function _notify_long_command --on-event fish_postexec
+    set -l last_status $status
+    test $CMD_DURATION -ge 10000; or return
+    set -q WEZTERM_PANE; or return
+    set -l program (string split -f1 ' ' -- $argv[1])
+    contains -- $program nvim vim vi less man ssh gitui htop btop top watch claude; and return
+
+    set -l seconds (math --scale 0 $CMD_DURATION / 1000)
+    set -l took (math --scale 0 $seconds / 60)m(math $seconds % 60)s
+    test $seconds -lt 60; and set took {$seconds}s
+    set -l title "✓ $program finished"
+    test $last_status -ne 0; and set title "✗ $program failed (exit $last_status)"
+    set -l body "$(string shorten -m 80 -- $argv[1]) · $took"
+    printf '\e]1337;SetUserVar=notify=%s\a' (printf '%s\n%s' $title $body | base64 | string join '')
+end
+
 # --- Keybindings ---
 # Emacs-style is the default. Ctrl+Backspace arrives as ctrl-h without the
 # kitty keyboard protocol, and as ctrl-backspace with it.

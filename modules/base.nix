@@ -196,6 +196,9 @@
       sed -i "s|^background=.*|background=${../wallpapers/srcery_doors.png}|" \
         $out/share/sddm/themes/breeze-nixos/theme.conf
     '')
+    # notify-send, used by WezTerm for finished-command notifications
+    # (wezterm/wezterm.lua calls it by its /run/current-system path)
+    libnotify
     # KWin effect: rounded window corners and an outline on the active
     # window (configured in home/nixos/home.nix)
     kde-rounded-corners

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="926 362 724 724" width="48" height="48">
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fce8c3; }</style>
+  <defs>
+    <polygon id="lambda" points="1087,446 1106,410 1148,410 1214,526 1311,526 1352,598 999,598 1039,526 1132,526"/>
+  </defs>
+  <g class="ColorScheme-Text" fill="currentColor">
+    <use xlink:href="#lambda"/>
+    <use xlink:href="#lambda" transform="rotate(60 1288 724)"/>
+    <use xlink:href="#lambda" transform="rotate(120 1288 724)"/>
+    <use xlink:href="#lambda" transform="rotate(180 1288 724)"/>
+    <use xlink:href="#lambda" transform="rotate(240 1288 724)"/>
+    <use xlink:href="#lambda" transform="rotate(300 1288 724)"/>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+[Icon Theme]
+Name=Srcery
+Comment=Outline icons for the panel on top of Breeze Dark. They take the colour scheme's text colour (home/nixos/SrceryOled.colors); the colour in each SVG is only a fallback.
+Inherits=breeze-dark,hicolor
+Directories=apps/scalable,status/scalable
+# Recolour monochrome icons (these and Breeze's) with the colour scheme;
+# without it they keep the colour written in each SVG
+FollowsColorScheme=true
+
+[apps/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[status/scalable]
+Size=22
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Status

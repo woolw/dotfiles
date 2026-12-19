@@ -318,6 +318,46 @@ local function pane_cwd(pane)
   return cwd and cwd:gsub("^file://[^/]*", "")
 end
 
+-- Desktop notification when fish reports a finished long command (the
+-- "notify" user variable, "title\nbody"), but only while this window isn't
+-- focused. Done here because this WezTerm doesn't turn the notification
+-- escape codes (OSC 9/777) into notifications. Plays a success or failure
+-- sound ("✓"/"✗" title).
+--
+-- On Linux it goes through notify-send rather than WezTerm's own
+-- toast_notification: that one can only send "never expire" or a fixed
+-- timeout, and Plasma keeps neither in its history. notify-send leaves the
+-- popup duration to Plasma and marks the notification as WezTerm's.
+wezterm.on("user-var-changed", function(window, _, name, value)
+  if name ~= "notify" or window:is_focused() then
+    return
+  end
+  local title, body = value:match("^(.-)\n(.*)$")
+  title = title or value
+  body = body or ""
+  local ok = title:find("^✓") ~= nil
+
+  if is_macos then
+    window:toast_notification(title, body, nil, 5000)
+    local sound = ok and "Glass" or "Basso"
+    wezterm.background_child_process({ "afplay", "/System/Library/Sounds/" .. sound .. ".aiff" })
+  else
+    wezterm.background_child_process({
+      "/run/current-system/sw/bin/notify-send",
+      "--app-name=WezTerm",
+      "--icon=org.wezfurlong.wezterm",
+      "--hint=string:desktop-entry:org.wezfurlong.wezterm",
+      title,
+      body,
+    })
+    local sound = ok and "completion-success" or "completion-fail"
+    wezterm.background_child_process({
+      "/run/current-system/sw/bin/pw-play",
+      "/run/current-system/sw/share/sounds/ocean/stereo/" .. sound .. ".oga",
+    })
+  end
+end)
+
 wezterm.on("update-status", function(window, pane)
   window:set_left_status(wezterm.format({
     { Foreground = { Color = "#fbb829" } },

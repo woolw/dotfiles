@@ -20,17 +20,24 @@ let
   };
 
   # Plasma style: Breeze with its task graphics changed by
-  # plasma-style/patch.py (an underlined instead of filled active task).
-  # Everything else falls back to Breeze, and the colours still come from
-  # the colour scheme. Built from the installed Breeze, so it follows Plasma
-  # updates.
+  # plasma-style/patch.py (an underlined instead of filled active task) and
+  # its opaque popup background. Everything else falls back to Breeze, and
+  # the colours come from its copy of the colour scheme. Built from the
+  # installed Breeze, so it follows Plasma updates.
   srceryPlasmaStyle =
     pkgs.runCommand "plasma-style-srcery-oled" { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         breeze=${pkgs.kdePackages.libplasma}/share/plasma/desktoptheme/default/widgets
         mkdir -p $out/widgets
         cp ${./plasma-style/metadata.json} $out/metadata.json
+        # Its own copy of the colour scheme: without one, graphics such as
+        # the notification bell fall back to Breeze's white
+        cp ${./SrceryOled.colors} $out/colors
         zcat $breeze/tasks.svgz | python3 ${./plasma-style/patch.py} tasks | gzip -9n > $out/widgets/tasks.svgz
+        # Popups (notifications, calendar, panel popups) solid black with a
+        # thin frame instead of see-through: Breeze's opaque variant
+        mkdir -p $out/dialogs
+        cp $breeze/../opaque/dialogs/background.svgz $out/dialogs/background.svgz
       '';
 in
 {
@@ -150,7 +157,7 @@ in
     workspace = {
       colorScheme = "SrceryOled";
       theme = "srcery-oled"; # Plasma style, see srceryPlasmaStyle above
-      iconTheme = "breeze-dark";
+      iconTheme = "srcery"; # Breeze Dark plus own icons, see icon-theme below
       wallpaper = wallpaperImage;
       wallpaperFillMode = "preserveAspectCrop";
     };
@@ -175,6 +182,8 @@ in
       "Round-Corners" = {
         Size = 10;
         InactiveCornerRadius = 10;
+        # Switch the outline instantly on focus changes instead of fading
+        AnimationDuration = 0;
         # 1 px is barely visible on a 32" 4K screen at 100% scaling
         OutlineThickness = 2;
         OutlineColor = "255,95,0";
@@ -196,7 +205,7 @@ in
         height = 44;
         widgets = [
           {
-            kickoff.icon = "nix-snowflake-white";
+            kickoff.icon = "nix-snowflake"; # from the srcery icon theme
           }
           # Own pager widget (home/nixos/plasmoids/pager): small rounded boxes,
           # the current desktop outlined in the accent colour
@@ -270,23 +279,12 @@ in
   home.file.".local/share/plasma/plasmoids/dev.woolw.pager".source = ./plasmoids/pager;
   home.file.".local/share/plasma/desktoptheme/srcery-oled".source = srceryPlasmaStyle;
 
-  # Simple outline icons for the pinned apps (home/nixos/icons), shadowing
-  # their icon names in the active theme the same way as krunner below. They
-  # take the colour scheme's text colour, like Breeze's monochrome icons.
-  xdg.dataFile = lib.mapAttrs' (
-    name: _:
-    lib.nameValuePair "icons/breeze-dark/apps/48/${name}" {
-      source = ./icons + "/${name}";
-    }
-  ) (builtins.readDir ./icons);
-
-  # KRunner's window icon is looked up by theme name "krunner" (see
-  # org.kde.krunner.desktop), resolved via Plasma's active icon theme
-  # (breeze-dark, see kdeglobals [Icons] Theme). Overriding it in place
-  # requires shadowing that exact theme + relative path, since generic name
-  # lookup stops at the first theme in the inheritance chain that has it.
-  home.file.".local/share/icons/breeze-dark/preferences/32/krunner.svg".source =
-    "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg";
+  # Icon theme "srcery" (home/nixos/icon-theme): outline icons for the pinned
+  # apps, the NixOS snowflake (launcher, KRunner) and Steam's tray icon, on
+  # top of Breeze Dark. They take the colour scheme's text colour, like
+  # Breeze's monochrome icons. Add an icon by dropping an SVG named after the
+  # app's icon into apps/scalable (or status/scalable for tray icons).
+  xdg.dataFile."icons/srcery".source = ./icon-theme;
 
   # Srcery colours with a pure black Window colorset: the Plasma panel
   # background is drawn from it, and there's no other supported way to
@@ -316,7 +314,6 @@ in
 
   # NixOS-specific packages
   home.packages = with pkgs; [
-    nixos-icons
     wl-clipboard # wl-copy/wl-paste, for terminal programs
   ];
 }

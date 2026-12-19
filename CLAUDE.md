@@ -34,7 +34,7 @@ Rebuild macOS: `darwin-rebuild switch --flake ~/dotfiles#darwin`
 | Video player (mpv) | `mpv/mpv.conf` |
 | Shared HM config (git, SSH, symlinks) | `home/shared/default.nix` |
 
-**Theme**: Srcery on true black (OLED), accent orange `#ff5f00`: KDE colour scheme `home/nixos/SrceryOled.colors` (Breeze Dark icons, rounded corners + active-window outline via `kde-rounded-corners`), WezTerm palette in `wezterm/wezterm.lua`, Neovim `srcery-vim`, `gitui/theme.ron`; wallpaper `wallpapers/srcery_doors.svg` (rendered to the `.png`); GTK apps themed separately (Adwaita-dark + Papirus-Dark)
+**Theme**: Srcery on true black (OLED), accent orange `#ff5f00`: KDE colour scheme `home/nixos/SrceryOled.colors` (icon theme `home/nixos/icon-theme`: own outline icons on top of Breeze Dark, coloured by the scheme; rounded corners + active-window outline via `kde-rounded-corners`), WezTerm palette in `wezterm/wezterm.lua`, Neovim `srcery-vim`, `gitui/theme.ron`; wallpaper `wallpapers/srcery_doors.svg` (rendered to the `.png`); GTK apps themed separately (Adwaita-dark + Papirus-Dark)
 **Font**: JetBrainsMono Nerd Font (icons), SF Pro Text/Noto Sans (UI)
 **Audio**: PipeWire
 
