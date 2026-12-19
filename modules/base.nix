@@ -174,6 +174,11 @@
   ];
   # Brave was removed from nixpkgs (2026-11, no committer maintainers)
   services.flatpak.packages = [ "com.brave.Browser" ];
+  # Read-only access to the repo's Brave theme (brave/srcery-theme), loaded
+  # once by hand: brave://extensions → Developer mode → Load unpacked
+  services.flatpak.overrides.settings."com.brave.Browser".Context.filesystems = [
+    "/home/${username}/dotfiles/brave:ro"
+  ];
   # Flatpaks update on their own, unlike the rest of the system: Brave is the
   # biggest attack surface here and ships security fixes often.
   services.flatpak.update.auto = {

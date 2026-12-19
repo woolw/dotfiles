@@ -85,6 +85,7 @@ rebuild.
 ├── fish/                     # Shell config and the nix-* functions
 ├── mpv/                      # Video player
 ├── gitui/                    # Git TUI theme
+├── brave/                    # Brave theme (loaded once by hand, see modules/base.nix)
 ├── wallpapers/               # Wallpaper SVG and its rendered PNG
 │
 ├── scripts/                  # setup.sh (install), capture-edid, warframe-cfg

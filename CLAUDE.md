@@ -20,6 +20,7 @@ see `README.md`. This file adds what's needed to change things safely.
 | Neovim | `nvim/lua/config/` (options, theme, languages, ui, editing; `nvim/init.lua` only loads them; language servers come from whatever is on PATH, usually a project devShell), `home/neovim.nix` (Neovim, plugins, grammars) |
 | WezTerm | `wezterm/wezterm.lua` (window, colours, keys); `workspaces.lua` (project switcher), `status.lua` (status bar, tab titles, notifications) |
 | fish / mpv / gitui | `fish/config.fish` / `mpv/mpv.conf` / `gitui/theme.ron` |
+| Brave theme | `brave/srcery-theme/manifest.json` (Brave reads it through a Flatpak permission in `modules/base.nix`; reload it in `brave://extensions` after changes) |
 
 ## Conventions
 
