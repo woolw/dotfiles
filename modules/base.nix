@@ -38,6 +38,11 @@
   # compressed RAM instead of NVMe.
   zramSwap.enable = true;
 
+  # Firmware updates (SSD, motherboard where supported, peripherals) from
+  # LVFS. Nothing is installed by itself: check and apply with
+  # `fwupdmgr refresh && fwupdmgr update`, or in Discover.
+  services.fwupd.enable = true;
+
   # Was uncapped (658M and growing).
   services.journald.settings.Journal.SystemMaxUse = "500M";
 
