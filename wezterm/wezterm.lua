@@ -51,10 +51,9 @@ local config = {
   initial_rows = 32,
   initial_cols = 120,
 
-  -- Fully opaque so the OLED-black background renders as true black
-  -- regardless of what's behind the window (macos_window_background_blur
-  -- has no effect at opacity 1.0, so it's dropped too).
-  window_background_opacity = 1.0,
+  -- Slightly see-through. Only cells with the default background are, so
+  -- Neovim clears its own background (nvim/init.lua) to let this through.
+  window_background_opacity = 0.8,
 
   enable_scroll_bar = false,
   native_macos_fullscreen_mode = true,

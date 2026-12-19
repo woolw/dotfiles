@@ -28,6 +28,9 @@ opt.inccommand = "split"
 
 opt.splitright = true
 opt.splitbelow = true
+opt.laststatus = 3 -- one statusline for the whole window, not one per split
+opt.showmode = false -- the statusline shows the mode
+opt.winborder = "rounded" -- every floating window (hover, diagnostics, pickers)
 opt.undofile = true
 opt.updatetime = 250
 
@@ -53,9 +56,81 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 -- [[ Theme ]] -----------------------------------------------------------------
 
--- Srcery with the editor background flattened to pure black for OLED, same
--- as the KDE colour scheme and WezTerm; the rest of the palette is untouched.
+-- Srcery on pure black, same as the KDE colour scheme and WezTerm. The editor
+-- itself then clears its background (see the ColorScheme autocmd) so
+-- WezTerm's transparency shows through.
 vim.g.srcery_background = "#000000"
+
+-- Srcery colours for the highlights below (statusline, floats, pickers)
+local c = {
+  black = "#000000",
+  hard_black = "#121212",
+  dark = "#1c1b19",
+  gray1 = "#262626",
+  gray2 = "#303030",
+  gray5 = "#4e4e4e",
+  dim = "#918175",
+  tan = "#baa67f",
+  cream = "#fce8c3",
+  orange = "#ff5f00",
+  bright_orange = "#ff8700",
+  yellow = "#fbb829",
+  red = "#ef2f27",
+  green = "#98bc37",
+  blue = "#68a8e4",
+  magenta = "#ff5c8f",
+  cyan = "#2be4d0",
+}
+
+-- Re-applied whenever a colorscheme loads, so they survive :colorscheme
+vim.api.nvim_create_autocmd("ColorScheme", {
+  desc = "Srcery tweaks on true black",
+  callback = function()
+    local hl = function(name, val)
+      vim.api.nvim_set_hl(0, name, val)
+    end
+    -- Editor: no background of its own, so WezTerm's see-through black
+    -- shows behind the text (floats and the statusline stay solid)
+    for _, group in ipairs({ "Normal", "NormalNC", "SignColumn", "EndOfBuffer", "FoldColumn" }) do
+      hl(group, vim.tbl_extend("force", vim.api.nvim_get_hl(0, { name = group }), { bg = "NONE" }))
+    end
+    hl("CursorLine", { bg = c.dark })
+    hl("CursorLineNr", { fg = c.yellow, bold = true })
+    hl("LineNr", { fg = c.gray5 })
+    hl("WinSeparator", { fg = c.gray2 })
+    -- Floating windows: black with a grey rounded border and a yellow title
+    hl("NormalFloat", { fg = c.cream, bg = c.black })
+    hl("FloatBorder", { fg = c.gray5, bg = c.black })
+    hl("FloatTitle", { fg = c.yellow, bg = c.black, bold = true })
+    hl("Pmenu", { fg = c.cream, bg = c.hard_black })
+    hl("PmenuSel", { fg = c.black, bg = c.yellow, bold = true })
+    -- Statusline (mini.statusline): mode block coloured by mode
+    hl("StatusLine", { fg = c.cream, bg = c.dark })
+    hl("StatusLineNC", { fg = c.dim, bg = c.dark })
+    hl("MiniStatuslineModeNormal", { fg = c.black, bg = c.yellow, bold = true })
+    hl("MiniStatuslineModeInsert", { fg = c.black, bg = c.green, bold = true })
+    hl("MiniStatuslineModeVisual", { fg = c.black, bg = c.magenta, bold = true })
+    hl("MiniStatuslineModeReplace", { fg = c.black, bg = c.red, bold = true })
+    hl("MiniStatuslineModeCommand", { fg = c.black, bg = c.blue, bold = true })
+    hl("MiniStatuslineModeOther", { fg = c.black, bg = c.cyan, bold = true })
+    hl("MiniStatuslineDevinfo", { fg = c.cream, bg = c.gray2 })
+    hl("MiniStatuslineFilename", { fg = c.cream, bg = c.dark })
+    hl("MiniStatuslineFileinfo", { fg = c.tan, bg = c.gray2 })
+    hl("MiniStatuslineInactive", { fg = c.dim, bg = c.dark })
+    -- snacks: pickers, indent guides, dashboard
+    hl("SnacksPickerMatch", { fg = c.bright_orange, bold = true })
+    hl("SnacksPickerDir", { fg = c.dim })
+    hl("SnacksIndent", { fg = c.gray1 })
+    hl("SnacksIndentScope", { fg = c.gray5 })
+    hl("SnacksDashboardHeader", { fg = c.cream })
+    hl("SnacksDashboardIcon", { fg = c.yellow })
+    hl("SnacksDashboardKey", { fg = c.orange, bold = true })
+    hl("SnacksDashboardDesc", { fg = c.cream })
+    hl("SnacksDashboardFile", { fg = c.cream })
+    hl("SnacksDashboardDir", { fg = c.dim })
+    hl("SnacksDashboardFooter", { fg = c.dim, italic = true })
+  end,
+})
 vim.cmd.colorscheme("srcery")
 
 -- [[ Tree-sitter ]] -----------------------------------------------------------
@@ -183,6 +258,12 @@ vim.lsp.config("lua_ls", {
   settings = { Lua = {} },
 })
 
+-- nil (Nix) needs a flake's inputs locally for completion; fetch the ones
+-- pinned in flake.lock by itself instead of asking every time
+vim.lsp.config("nil_ls", {
+  settings = { ["nil"] = { nix = { flake = { autoArchive = true } } } },
+})
+
 -- Defaults already provided by Neovim: K hover, grn rename, gra code action,
 -- grr references, gri implementation, grt type definition, gO document
 -- symbols, [d / ]d diagnostics, <C-s> signature help (insert mode).
@@ -231,16 +312,86 @@ require("conform").setup({
   notify_no_formatters = false,
 })
 
--- [[ Picker, explorer, indent guides ]] ---------------------------------------
+-- [[ Statusline ]] ------------------------------------------------------------
+
+-- mode · git, diff, diagnostics · file name · file type, encoding · search
+-- count and line:column; colours in the Theme section. Same as the default
+-- layout except for the plain line:column position.
+local statusline = require("mini.statusline")
+statusline.setup({
+  content = {
+    active = function()
+      local mode, mode_hl = statusline.section_mode({ trunc_width = 120 })
+      local git = statusline.section_git({ trunc_width = 40 })
+      local diff = statusline.section_diff({ trunc_width = 75 })
+      local diagnostics = statusline.section_diagnostics({ trunc_width = 75 })
+      local lsp = statusline.section_lsp({ trunc_width = 75 })
+      local filename = statusline.section_filename({ trunc_width = 140 })
+      local fileinfo = statusline.section_fileinfo({ trunc_width = 120 })
+      local search = statusline.section_searchcount({ trunc_width = 75 })
+      return statusline.combine_groups({
+        { hl = mode_hl, strings = { mode } },
+        { hl = "MiniStatuslineDevinfo", strings = { git, diff, diagnostics, lsp } },
+        "%<", -- truncate from here when narrow
+        { hl = "MiniStatuslineFilename", strings = { filename } },
+        "%=", -- right-aligned from here
+        { hl = "MiniStatuslineFileinfo", strings = { fileinfo } },
+        { hl = mode_hl, strings = { search, "%l:%v" } },
+      })
+    end,
+  },
+})
+
+-- [[ Picker, explorer, dashboard, popups ]] -----------------------------------
 
 -- snacks.nvim is a collection of independent modules, each off until enabled
 -- here. The explorer is built on the picker, so both share one window style.
 require("mini.icons").setup() -- file icons, also used by snacks
 local snacks = require("snacks")
+
+-- Start screen header: endless doors with a star at the end, like the
+-- wallpaper
+local doors = table.concat({
+  "╭──────────────────────╮",
+  "│ ╭──────────────────╮ │",
+  "│ │ ╭──────────────╮ │ │",
+  "│ │ │ ╭──────────╮ │ │ │",
+  "│ │ │ │    ✦     │ │ │ │",
+  "│ │ │ │          │ │ │ │",
+  "┴─┴─┴─┴──────────┴─┴─┴─┴",
+}, "\n")
+
 snacks.setup({
+  dashboard = {
+    enabled = true,
+    preset = {
+      header = doors,
+      keys = {
+        { icon = " ", key = "f", desc = "Find file", action = ":lua Snacks.picker.files()" },
+        { icon = " ", key = "/", desc = "Grep", action = ":lua Snacks.picker.grep()" },
+        { icon = " ", key = "r", desc = "Recent files", action = ":lua Snacks.picker.recent()" },
+        { icon = " ", key = "e", desc = "Explorer", action = ":lua Snacks.picker.explorer()" },
+        { icon = " ", key = "q", desc = "Quit", action = ":qa" },
+      },
+    },
+    sections = {
+      { section = "header", padding = 2 },
+      { section = "keys", gap = 1, padding = 2 },
+      { section = "recent_files", cwd = true, limit = 6, padding = 2 },
+    },
+  },
+  notifier = { enabled = true, timeout = 3000 }, -- vim.notify as small popups
+  input = { enabled = true }, -- vim.ui.input (e.g. LSP rename) as a popup
+  statuscolumn = { enabled = true }, -- signs, folds and git marks in one column
+  words = { enabled = true }, -- highlight other uses of the word under the cursor
+  quickfile = { enabled = true }, -- `nvim file` shows the file before plugins load
+  bigfile = { enabled = true }, -- huge files open without tree-sitter, LSP etc.
   picker = {
     enabled = true,
     sources = {
+      -- vim.ui.select (questions from language servers, code actions): wide
+      -- enough that a long question in the title isn't cut off
+      select = { layout = { layout = { width = 0.7, min_width = 100 } } },
       -- Explorer: a tree in the same centred window as the other pickers,
       -- with a live preview, instead of the default sidebar. It opens at the
       -- directory nvim was started in and closes once a file is opened.
@@ -295,6 +446,14 @@ end, { desc = "Help" })
 map("n", "<leader>'", function()
   picker.resume()
 end, { desc = "Resume last picker" })
+map("n", "<leader>x", function()
+  snacks.bufdelete()
+end, { desc = "Close buffer (keep the window)" })
+-- Renaming in the explorer (r) already updates imports through the
+-- language server (snacks.rename); this does the same for the open file.
+map("n", "<leader>R", function()
+  snacks.rename.rename_file()
+end, { desc = "Rename file (updates imports)" })
 
 -- [[ Git ]] -------------------------------------------------------------------
 
