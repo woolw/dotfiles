@@ -7,7 +7,8 @@ see `README.md`. This file adds what's needed to change things safely.
 
 | To change... | Edit |
 |---|---|
-| System packages, services, SDDM, users (all hosts) | `modules/base.nix` |
+| System packages, services, users (all hosts) | `modules/base.nix` |
+| SDDM login screen | `modules/sddm.nix` |
 | Desktop-only hardware (Wi-Fi card, RGB, CPU governor) | `hosts/nixos/configuration.nix` (imports gaming, digital art, AMD GPU) |
 | Add a host | a folder `hosts/<name>/` with `configuration.nix` + `hardware-configuration.nix` is picked up automatically; `nix run .#setup` creates it on a new machine |
 | Gaming / GPU power / art apps | `modules/gaming.nix` / `modules/amd-gpu.nix` / `modules/digital-art.nix` |

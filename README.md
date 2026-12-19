@@ -66,7 +66,8 @@ rebuild.
 ├── hosts/
 │   └── nixos/                # The desktop: hardware and desktop-only settings
 ├── modules/                  # NixOS modules shared by all hosts
-│   ├── base.nix              #   packages, services, Plasma, SDDM, users
+│   ├── base.nix              #   packages, services, Plasma, users
+│   ├── sddm.nix              #   login screen
 │   ├── amd-gpu.nix           #   GPU power and EDID pinning
 │   ├── gaming.nix            #   Steam and friends
 │   ├── digital-art.nix       #   art apps, tablet

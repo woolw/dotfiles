@@ -66,21 +66,8 @@
     noto-fonts-cjk-sans
   ];
 
-  # Display
+  # Display (the SDDM login screen is set up in sddm.nix)
   services.xserver.enable = true;
-  services.displayManager.sddm = {
-    enable = true;
-    wayland.enable = true;
-    # Breeze has no user-config override (no theme.conf.user support), so
-    # this is a copy of it with just the background swapped.
-    theme = "breeze-nixos";
-    settings.Theme = {
-      # Lost by renaming away from "breeze" — the module only special-cases
-      # that exact name (see nixos/modules/.../sddm.nix), restore manually.
-      CursorTheme = "breeze_cursors";
-      CursorSize = 24;
-    };
-  };
   services.desktopManager.plasma6.enable = true;
   # Hide "Plasma (X11)" from the SDDM session picker — only ever want
   # Wayland. Session list is a plain merged list across modules, so a
@@ -193,14 +180,6 @@
 
   # System packages
   environment.systemPackages = with pkgs; [
-    # SDDM login theme — copy of Breeze with the background swapped
-    (pkgs.runCommand "sddm-theme-breeze-nixos" { } ''
-      mkdir -p $out/share/sddm/themes
-      cp -r ${pkgs.kdePackages.plasma-desktop}/share/sddm/themes/breeze $out/share/sddm/themes/breeze-nixos
-      chmod -R u+w $out/share/sddm/themes/breeze-nixos
-      sed -i "s|^background=.*|background=${../wallpapers/srcery_doors.png}|" \
-        $out/share/sddm/themes/breeze-nixos/theme.conf
-    '')
     # notify-send, used by WezTerm for finished-command notifications
     # (wezterm/wezterm.lua calls it by its /run/current-system path)
     libnotify

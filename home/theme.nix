@@ -26,26 +26,8 @@ let
     name = "srcery_doors.png";
   };
 
-  # Plasma style: Breeze with its task graphics changed by
-  # plasma-style/patch.py (an underlined instead of filled active task) and
-  # its opaque popup background. Everything else falls back to Breeze, and
-  # the colours come from its copy of the colour scheme. Built from the
-  # installed Breeze, so it follows Plasma updates.
-  plasmaStyle =
-    pkgs.runCommand "plasma-style-srcery-oled" { nativeBuildInputs = [ pkgs.python3 ]; }
-      ''
-        breeze=${pkgs.kdePackages.libplasma}/share/plasma/desktoptheme/default/widgets
-        mkdir -p $out/widgets
-        cp ${./theme/plasma-style/metadata.json} $out/metadata.json
-        # Its own copy of the colour scheme: without one, graphics such as
-        # the notification bell fall back to Breeze's white
-        cp ${./theme/SrceryOled.colors} $out/colors
-        zcat $breeze/tasks.svgz | python3 ${./theme/plasma-style/patch.py} tasks | gzip -9n > $out/widgets/tasks.svgz
-        # Popups (notifications, calendar, panel popups) solid black with a
-        # thin frame instead of see-through: Breeze's opaque variant
-        mkdir -p $out/dialogs
-        cp $breeze/../opaque/dialogs/background.svgz $out/dialogs/background.svgz
-      '';
+  # Plasma style "srcery-oled" (see theme/plasma-style/default.nix)
+  plasmaStyle = pkgs.callPackage ./theme/plasma-style { };
 in
 {
   programs.plasma = {

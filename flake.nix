@@ -77,6 +77,7 @@
               ./hosts/${name}/configuration.nix
               ./hosts/${name}/hardware-configuration.nix
               ./modules/base.nix
+              ./modules/sddm.nix
               ./modules/disk-layout.nix
               ./modules/secure-boot.nix
               nix-flatpak.nixosModules.nix-flatpak
