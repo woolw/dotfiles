@@ -13,15 +13,21 @@ set -gx EDITOR nvim
 set -gx VISUAL nvim
 
 # --- Prompt ---
-# user@host ~/path [branch] >   (">" turns red when the last command failed)
+# ~/path branch* ❯   in Srcery's bright blue, bright magenta and yellow
+# (terminal colours, so they follow WezTerm's palette). "*" marks unstaged
+# changes, "+" staged ones; "❯" turns red when the last command failed.
+# user@host is shown only over SSH.
+set -g __fish_git_prompt_showdirtystate yes
+set -g __fish_git_prompt_char_stateseparator ''
 function fish_prompt
     set -l last_status $status
+    if set -q SSH_CONNECTION
+        echo -n -s (set_color brblack) $USER @ (prompt_hostname) ' '
+    end
     echo -n -s \
-        (set_color cyan) $USER (set_color normal) @ \
-        (set_color green) (prompt_hostname) ' ' \
-        (set_color yellow) (prompt_pwd --dir-length 0) \
-        (set_color magenta) (fish_git_prompt ' [%s]') ' ' \
-        (set_color (test $last_status -eq 0 && echo green || echo red)) '>' \
+        (set_color brblue) (prompt_pwd --dir-length 0) \
+        (set_color brmagenta) (fish_git_prompt ' %s') ' ' \
+        (set_color (test $last_status -eq 0 && echo yellow || echo brred)) '❯' \
         (set_color normal) ' '
 end
 
@@ -45,6 +51,12 @@ function _notify_long_command --on-event fish_postexec
     set -l body "$(string shorten -m 80 -- $argv[1]) · $took"
     printf '\e]1337;SetUserVar=notify=%s\a' (printf '%s\n%s' $title $body | base64 | string join '')
 end
+
+# --- Syntax colours ---
+# Commands in bright blue (by default they are plain text) so they stand out
+# from their cyan arguments; terminal colours, so WezTerm's Srcery palette
+# decides the actual shade.
+set -g fish_color_command brblue
 
 # --- Keybindings ---
 # Emacs-style is the default. Ctrl+Backspace arrives as ctrl-h without the
