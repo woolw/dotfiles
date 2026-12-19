@@ -207,6 +207,8 @@ in
                 "applications:org.wezfurlong.wezterm.desktop"
                 "applications:com.brave.Browser.desktop"
                 "applications:steam.desktop"
+                "applications:discord.desktop"
+                "applications:signal.desktop"
               ];
             };
           }
@@ -267,6 +269,16 @@ in
   home.file.".local/share/plasma/plasmoids/dev.woolw.monitors".source = ./plasmoids/monitors;
   home.file.".local/share/plasma/plasmoids/dev.woolw.pager".source = ./plasmoids/pager;
   home.file.".local/share/plasma/desktoptheme/srcery-oled".source = srceryPlasmaStyle;
+
+  # Simple outline icons for the pinned apps (home/nixos/icons), shadowing
+  # their icon names in the active theme the same way as krunner below. They
+  # take the colour scheme's text colour, like Breeze's monochrome icons.
+  xdg.dataFile = lib.mapAttrs' (
+    name: _:
+    lib.nameValuePair "icons/breeze-dark/apps/48/${name}" {
+      source = ./icons + "/${name}";
+    }
+  ) (builtins.readDir ./icons);
 
   # KRunner's window icon is looked up by theme name "krunner" (see
   # org.kde.krunner.desktop), resolved via Plasma's active icon theme
