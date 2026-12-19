@@ -20,7 +20,7 @@ Use this template for new hardware issue reports:
 
 **Status**: SOLVED | WORKAROUND | UNSOLVED
 **Date Documented**: YYYY-MM-DD
-**Affected System**: NixOS Desktop | macOS | Both
+**Affected System**: NixOS Desktop
 
 ---
 

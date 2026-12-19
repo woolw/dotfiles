@@ -6,7 +6,7 @@
 # nvim/init.lua enables whichever servers it finds on PATH, so they come from
 # a project's devShell (via direnv) or from the importing config's packages.
 #
-# Use it from this repo with `imports = [ ../modules/neovim.nix ];`, or from
+# Use it from this repo with `imports = [ ./neovim.nix ];`, or from
 # another flake via this flake's `homeModules.neovim` output.
 { pkgs, ... }:
 
@@ -62,5 +62,5 @@
     ];
   };
 
-  xdg.configFile."nvim".source = ../../nvim;
+  xdg.configFile."nvim".source = ../nvim;
 }

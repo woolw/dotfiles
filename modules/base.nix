@@ -200,7 +200,7 @@
     # (wezterm/wezterm.lua calls it by its /run/current-system path)
     libnotify
     # KWin effect: rounded window corners and an outline on the active
-    # window (configured in home/nixos/home.nix)
+    # window (configured in home/theme.nix)
     kde-rounded-corners
 
     # Browsers & Communication (Brave is a Flatpak, see services.flatpak.packages)

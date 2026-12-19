@@ -1,23 +1,22 @@
 # Dotfiles
 
-Personal Nix configurations with flakes and Home Manager.
-
-## Platforms
-
-- **NixOS** (Linux) - Full system configuration
-- **nix-darwin** (macOS) - Apple Silicon (aarch64-darwin)
+NixOS configuration for my desktop, with flakes and Home Manager: KDE Plasma
+on Wayland, themed Srcery on true black for an OLED screen.
 
 ## Features
 
-- Flake-based configuration
-- Home Manager for user-level configs
-- Cross-platform shell, editor, and terminal configs
-- **Srcery** theme on true black (OLED), across KDE, WezTerm, Neovim and gitui
-- KDE Plasma desktop (declarative via plasma-manager)
+- Flake-based NixOS system and Home Manager user config; new hosts are picked
+  up from `hosts/` automatically
+- Install and finish a machine with one idempotent script (disk encryption,
+  Secure Boot, TPM unlock), tested in a VM in CI
+- KDE Plasma declared with plasma-manager: panel, own widgets (clock, system
+  load, desktops), KWin effects
+- **Srcery** theme on true black across KDE (colour scheme, Plasma style, icon
+  theme, wallpaper), WezTerm, Neovim and gitui
+- App configs (WezTerm, Neovim, fish, mpv, gitui) are plain files, linked
+  into place, so they work without Nix too
 
-## Quick Start
-
-### NixOS
+## Install
 
 Boot the NixOS installer (turn Secure Boot off first if the firmware still has
 its factory keys), connect to the network, then:
@@ -43,54 +42,66 @@ cd ~/dotfiles
 sudo nixos-rebuild switch --flake .#nixos
 ```
 
-### macOS
+## Everyday use
 
 ```bash
-git clone https://github.com/woolw/dotfiles ~/dotfiles
-
-# 1. Install Nix (Determinate installer)
-curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
-
-# 2. Bootstrap nix-darwin (first time only)
-nix run nix-darwin -- switch --flake ~/dotfiles#darwin
-
-# Subsequent rebuilds
-nix-rebuild
+nix-rebuild   # build (with build tree and package diff), switch, apply Plasma settings
+nix-update    # same, after updating the flake inputs
+nix-gc        # garbage-collect, then rebuild the boot entries
 ```
+
+These are fish functions (`fish/config.fish`). They activate quietly and show
+the activation log only if it fails, then apply what Plasma would otherwise
+only pick up at the next login: plasma-manager's settings, KWin's config, and
+a Plasma restart when one of the own widgets changed.
+
+Edits to `fish/config.fish` apply to new shells right away. Everything else,
+including `nvim/` and `wezterm/`, is copied into the Nix store and needs a
+rebuild.
 
 ## Structure
 
 ```
-├── flake.nix                 # Main flake configuration
-├── hosts/                    # Platform-specific system configs
-│   ├── nixos/                # NixOS configuration
-│   └── darwin/               # macOS configuration
-├── modules/                  # NixOS modules
-├── home/                     # Home Manager configs
-│   ├── modules/              # Reusable HM modules (neovim)
-│   ├── shared/               # Cross-platform (git, ssh, fish, neovim, wezterm)
-│   ├── nixos/                # NixOS-specific (KDE Plasma, GTK)
-│   └── darwin/               # macOS-specific
+├── flake.nix                 # Inputs, hosts, setup app and VM test
+├── hosts/
+│   └── nixos/                # The desktop: hardware and desktop-only settings
+├── modules/                  # NixOS modules shared by all hosts
+│   ├── base.nix              #   packages, services, Plasma, SDDM, users
+│   ├── amd-gpu.nix           #   GPU power and EDID pinning
+│   ├── gaming.nix            #   Steam and friends
+│   ├── digital-art.nix       #   art apps, tablet
+│   ├── disk-layout.nix       #   filesystems by label (NIXBOOT, cryptroot, nixos-root)
+│   └── secure-boot.nix       #   Lanzaboote
+├── home/                     # Home Manager (the user account)
+│   ├── default.nix           #   entry: git, SSH, shell, app configs, packages
+│   ├── neovim.nix            #   Neovim, plugins, grammars (also `homeModules.neovim`)
+│   ├── plasma.nix            #   panel, widgets, desktops, shortcuts
+│   ├── theme.nix             #   colours, Plasma style, icons, wallpaper, GTK
+│   ├── plasmoids/            #   own panel widgets (clock, monitors, pager)
+│   └── theme/                #   colour scheme, Plasma style, icon theme
 │
-├── code/                     # Project scaffolding script for ~/code
-├── docs/                     # Documented hardware/software issues
-├── fish/                     # Shell (cross-platform)
+├── nvim/                     # Neovim config (plain Lua)
+├── wezterm/                  # WezTerm config
+├── fish/                     # Shell config and the nix-* functions
+├── mpv/                      # Video player
 ├── gitui/                    # Git TUI theme
-├── hooks/                    # Git hooks
-├── mpv/                      # Video player (cross-platform)
-├── nvim/                     # Neovim editor (cross-platform)
-├── wallpapers/
-├── windows/                  # Unattended install for the dual-boot
-└── wezterm/                  # Terminal (cross-platform)
+├── wallpapers/               # Wallpaper SVG and its rendered PNG
+│
+├── scripts/                  # setup.sh (install), capture-edid, warframe-cfg
+├── tests/                    # VM test for the setup script
+├── code/                     # Scaffolding for new projects in ~/code
+├── games/                    # Per-game settings Steam Cloud doesn't sync
+├── windows/                  # Unattended install for the Windows dual-boot
+├── hooks/                    # Git pre-commit hook (nixfmt)
+└── docs/                     # Documented hardware and software issues
 ```
 
-## Shell Aliases
+## Checks
 
-```bash
-nix-rebuild  # Rebuild and switch (works on both platforms)
-nix-update   # Update flake inputs and rebuild
-nix-gc       # Garbage collect
-```
+CI (`.github/workflows/nixos-check.yml`) evaluates the NixOS configuration,
+checks formatting (nixfmt), runs statix and deadnix, and runs the setup
+script's VM test. The pre-commit hook formats staged `.nix` files
+(`hooks/README.md`).
 
 ## License
 

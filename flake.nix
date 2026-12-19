@@ -10,15 +10,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # nix-darwin for macOS system management
-    nix-darwin = {
-      url = "github:nix-darwin/nix-darwin";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # nix-homebrew for declarative Homebrew management
-    nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-
     # plasma-manager for declarative KDE Plasma configuration
     plasma-manager = {
       url = "github:nix-community/plasma-manager";
@@ -54,21 +45,18 @@
       self,
       nixpkgs,
       home-manager,
-      nix-darwin,
-      nix-homebrew,
       nix-flatpak,
       lanzaboote,
       ...
     }@inputs:
     let
-      # The login user on every host: NixOS and nix-darwin accounts, Home
-      # Manager and Homebrew all take it from here (passed to every module as
-      # `username`).
+      # The login user on every host: the NixOS account and Home Manager take
+      # it from here (passed to every module as `username`).
       username = "woolw";
     in
     {
       # Reusable Home Manager modules (e.g. `inputs.dotfiles.homeModules.neovim`)
-      homeModules.neovim = ./home/modules/neovim.nix;
+      homeModules.neovim = ./home/neovim.nix;
 
       # Every folder in hosts/ with a hardware-configuration.nix is a NixOS
       # host, named after the folder; `nix run .#setup` creates one for a new
@@ -101,38 +89,11 @@
                 home-manager.useUserPackages = true;
                 home-manager.extraSpecialArgs = { inherit inputs username; };
                 home-manager.backupFileExtension = "bak";
-                home-manager.users.${username} = import ./home/nixos/home.nix;
+                home-manager.users.${username} = import ./home;
               }
             ];
           }
         ) hosts;
-
-      darwinConfigurations = {
-        darwin = nix-darwin.lib.darwinSystem {
-          system = "aarch64-darwin";
-          specialArgs = { inherit inputs username; };
-          modules = [
-            ./hosts/darwin/configuration.nix
-            nix-homebrew.darwinModules.nix-homebrew
-            {
-              nix-homebrew = {
-                enable = true;
-                enableRosetta = true;
-                user = username;
-                autoMigrate = true;
-              };
-            }
-            home-manager.darwinModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = { inherit inputs username; };
-              home-manager.backupFileExtension = "bak";
-              home-manager.users.${username} = import ./home/darwin/home.nix;
-            }
-          ];
-        };
-      };
 
       # `nix run github:woolw/dotfiles#setup`: install and finish a host,
       # idempotently (scripts/setup.sh)
@@ -150,6 +111,5 @@
 
       # Formatters
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;
-      formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-tree;
     };
 }

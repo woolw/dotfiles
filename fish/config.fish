@@ -1,7 +1,7 @@
 # ==========================
-#  Portable Fish Config
+#  Fish Config
 # ==========================
-# Sourced for interactive shells by Home Manager (home/shared/default.nix),
+# Sourced for interactive shells by Home Manager (home/default.nix),
 # straight from the repo, so edits apply to new shells without a rebuild.
 #
 # Fish already covers what the zshrc used to set up: autosuggestions, syntax
@@ -54,93 +54,80 @@ function fish_user_key_bindings
     bind ctrl-backspace backward-kill-word
 end
 
-# --- OS-specific ---
-switch (uname)
-    case Linux
-        # Rebuilds capture the monitor EDID first (scripts/capture-edid), build
-        # with nh (build tree and package diff), then activate quietly: nh
-        # always prints the whole activation log, so _nixos_switch shows it
-        # only if activation fails. Don't prefix with sudo; it asks itself.
-        # After a switch, Plasma settings are applied right away instead of at
-        # the next login.
-        function nix-rebuild
-            ~/dotfiles/scripts/capture-edid
-            _nixos_switch $argv
-        end
-        function nix-update
-            ~/dotfiles/scripts/capture-edid
-            _nixos_switch --update $argv
-        end
-        function _nixos_switch
-            set -l dir (mktemp -d)
-            set -l system $dir/result
-            set -l log $dir/activation.log
-            nh os build ~/dotfiles -H nixos --out-link $system $argv; or begin
-                rm -rf $dir
-                return 1
-            end
-            if sudo nix-env --profile /nix/var/nix/profiles/system --set $system >$log 2>&1
-                and sudo $system/bin/switch-to-configuration switch >>$log 2>&1
-                echo "✓ Switched to the new configuration"
-                rm -rf $dir
-                _plasma_apply
-            else
-                set -l status_code $status
-                cat $log
-                echo "✗ Activation failed (log above, kept at $log)"
-                rm -f $system
-                return $status_code
-            end
-        end
-        # plasma-manager writes desktop and panel settings on a rebuild, but
-        # applies them with scripts that normally run at login. Running them
-        # now only reruns the ones that changed since their last run. KWin
-        # reads kwinrc (effects, window rules) only at login, so it is told
-        # to reload it as well. The rounded-corners effect keeps the colours
-        # it loaded with, so it is reloaded on top.
-        function _plasma_apply
-            set -l scripts ~/.local/share/plasma-manager/run_all.sh
-            if set -q KDE_FULL_SESSION; and test -x $scripts
-                $scripts >/dev/null
-                qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1
-                for call in unloadEffect loadEffect
-                    qdbus org.kde.KWin /Effects org.kde.kwin.Effects.$call kwin4_effect_shapecorners >/dev/null 2>&1
-                end
-                # plasmashell keeps the widget code it loaded first, so it is
-                # restarted when one of the own widgets (home/nixos/plasmoids)
-                # changed since the last rebuild
-                set -l widgets (path resolve ~/.local/share/plasma/plasmoids/dev.woolw.* | string join " ")
-                set -l state ~/.local/state/plasma-own-widgets
-                if test "$widgets" != "$(cat $state 2>/dev/null)"
-                    systemctl --user restart plasma-plasmashell
-                    mkdir -p (path dirname $state)
-                    echo $widgets >$state
-                end
-            end
-        end
-        function nix-gc
-            ~/dotfiles/scripts/capture-edid
-            nh clean all; and nh os boot ~/dotfiles -H nixos
-        end
-        # One-shot reboots into the firmware setup, or into the Windows
-        # dual-boot (systemd-boot auto-detected entry)
-        alias reboot-uefi 'systemctl reboot --firmware-setup'
-        alias reboot-windows 'systemctl reboot --boot-loader-entry=auto-windows'
-        # Ask for SSH key passphrases with Plasma's ksshaskpass (SSH_ASKPASS,
-        # set by NixOS) even in a terminal: it keeps them in KWallet, which
-        # PAM unlocks at login, so loading the key needs no typing
-        set -gx SSH_ASKPASS_REQUIRE prefer
-    case Darwin
-        function nix-rebuild
-            nh darwin switch ~/dotfiles -H darwin $argv
-        end
-        function nix-update
-            nh darwin switch --update ~/dotfiles -H darwin $argv; and brew upgrade
-        end
-        function nix-gc
-            nh clean all
-        end
+# --- NixOS ---
+# Rebuilds capture the monitor EDID first (scripts/capture-edid), build
+# with nh (build tree and package diff), then activate quietly: nh
+# always prints the whole activation log, so _nixos_switch shows it
+# only if activation fails. Don't prefix with sudo; it asks itself.
+# After a switch, Plasma settings are applied right away instead of at
+# the next login.
+function nix-rebuild
+    ~/dotfiles/scripts/capture-edid
+    _nixos_switch $argv
 end
+function nix-update
+    ~/dotfiles/scripts/capture-edid
+    _nixos_switch --update $argv
+end
+function _nixos_switch
+    set -l dir (mktemp -d)
+    set -l system $dir/result
+    set -l log $dir/activation.log
+    nh os build ~/dotfiles -H nixos --out-link $system $argv; or begin
+        rm -rf $dir
+        return 1
+    end
+    if sudo nix-env --profile /nix/var/nix/profiles/system --set $system >$log 2>&1
+        and sudo $system/bin/switch-to-configuration switch >>$log 2>&1
+        echo "✓ Switched to the new configuration"
+        rm -rf $dir
+        _plasma_apply
+    else
+        set -l status_code $status
+        cat $log
+        echo "✗ Activation failed (log above, kept at $log)"
+        rm -f $system
+        return $status_code
+    end
+end
+# plasma-manager writes desktop and panel settings on a rebuild, but
+# applies them with scripts that normally run at login. Running them
+# now only reruns the ones that changed since their last run. KWin
+# reads kwinrc (effects, window rules) only at login, so it is told
+# to reload it as well. The rounded-corners effect keeps the colours
+# it loaded with, so it is reloaded on top.
+function _plasma_apply
+    set -l scripts ~/.local/share/plasma-manager/run_all.sh
+    if set -q KDE_FULL_SESSION; and test -x $scripts
+        $scripts >/dev/null
+        qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1
+        for call in unloadEffect loadEffect
+            qdbus org.kde.KWin /Effects org.kde.kwin.Effects.$call kwin4_effect_shapecorners >/dev/null 2>&1
+        end
+        # plasmashell keeps the widget code it loaded first, so it is
+        # restarted when one of the own widgets (home/plasmoids)
+        # changed since the last rebuild
+        set -l widgets (path resolve ~/.local/share/plasma/plasmoids/dev.woolw.* | string join " ")
+        set -l state ~/.local/state/plasma-own-widgets
+        if test "$widgets" != "$(cat $state 2>/dev/null)"
+            systemctl --user restart plasma-plasmashell
+            mkdir -p (path dirname $state)
+            echo $widgets >$state
+        end
+    end
+end
+function nix-gc
+    ~/dotfiles/scripts/capture-edid
+    nh clean all; and nh os boot ~/dotfiles -H nixos
+end
+# One-shot reboots into the firmware setup, or into the Windows
+# dual-boot (systemd-boot auto-detected entry)
+alias reboot-uefi 'systemctl reboot --firmware-setup'
+alias reboot-windows 'systemctl reboot --boot-loader-entry=auto-windows'
+# Ask for SSH key passphrases with Plasma's ksshaskpass (SSH_ASKPASS,
+# set by NixOS) even in a terminal: it keeps them in KWallet, which
+# PAM unlocks at login, so loading the key needs no typing
+set -gx SSH_ASKPASS_REQUIRE prefer
 
 # --- SSH Agent ---
 set -gx SSH_AUTH_SOCK ~/.ssh/ssh_auth_sock
@@ -154,7 +141,7 @@ if test $agent_status -eq 2
     rm -f $SSH_AUTH_SOCK
     ssh-agent -a $SSH_AUTH_SOCK >/dev/null
 end
-# Load every IdentityFile from ~/.ssh/config (set per machine in Home
+# Load every IdentityFile from ~/.ssh/config (set in Home
 # Manager) into an empty agent, so libssh2-based tools (e.g. gitui) that
 # don't read the config can still authenticate.
 if test $agent_status -ne 0; and test -r ~/.ssh/config
