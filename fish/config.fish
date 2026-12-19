@@ -116,6 +116,9 @@ function _plasma_apply
         for call in unloadEffect loadEffect
             qdbus org.kde.KWin /Effects org.kde.kwin.Effects.$call kwin4_effect_shapecorners >/dev/null 2>&1
         end
+        # PowerDevil (idle dimming, display off, suspend) doesn't watch
+        # powerdevilrc either; System Settings asks it to reload the same way
+        qdbus org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement.refreshStatus >/dev/null 2>&1
         # plasmashell keeps the widget code it loaded first, so it is
         # restarted when one of the own widgets (home/plasmoids)
         # changed since the last rebuild

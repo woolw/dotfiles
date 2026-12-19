@@ -49,6 +49,8 @@ see `README.md`. This file adds what's needed to change things safely.
 - **KWin**: reads `kwinrc` only at login; `nix-rebuild` tells it to reload.
   The rounded-corners effect also keeps the colours it loaded with, so it is
   unloaded and loaded again.
+- **Power (PowerDevil)**: reads `powerdevilrc` only at start or when asked;
+  `nix-rebuild` asks it to reload.
 - **Own widgets** (`home/plasmoids/`): plasmashell keeps the code it loaded
   first; `nix-rebuild` restarts it when a widget changed. A widget with only a
   `compactRepresentation` stays blank: use `fullRepresentation` with

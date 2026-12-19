@@ -80,6 +80,17 @@
     # were open at last logout/reboot.
     session.sessionRestore.restoreOpenApplicationsOnLogin = "startWithEmptySession";
 
+    # Desktop on mains power: never dim, blank or sleep on idle.
+    # Battery profiles don't apply to this desktop.
+    powerdevil.AC = {
+      dimDisplay.enable = false;
+      turnOffDisplay.idleTimeout = "never";
+      autoSuspend.action = "nothing";
+    };
+
+    # No automatic lock on idle; locking stays manual (Meta+L).
+    kscreenlocker.autoLock = false;
+
     # Keep the desktop empty: point the desktop containment's Folder View at
     # a directory that's never written to instead of the default `desktop:/`
     # (~/Desktop), so no icons ever appear regardless of what lands there.
