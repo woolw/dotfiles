@@ -18,6 +18,20 @@ let
     path = ../../wallpapers/srcery_doors.png;
     name = "srcery_doors.png";
   };
+
+  # Plasma style: Breeze with its task graphics changed by
+  # plasma-style/patch.py (an underlined instead of filled active task).
+  # Everything else falls back to Breeze, and the colours still come from
+  # the colour scheme. Built from the installed Breeze, so it follows Plasma
+  # updates.
+  srceryPlasmaStyle =
+    pkgs.runCommand "plasma-style-srcery-oled" { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        breeze=${pkgs.kdePackages.libplasma}/share/plasma/desktoptheme/default/widgets
+        mkdir -p $out/widgets
+        cp ${./plasma-style/metadata.json} $out/metadata.json
+        zcat $breeze/tasks.svgz | python3 ${./plasma-style/patch.py} tasks | gzip -9n > $out/widgets/tasks.svgz
+      '';
 in
 {
   imports = [
@@ -135,6 +149,7 @@ in
     };
     workspace = {
       colorScheme = "SrceryOled";
+      theme = "srcery-oled"; # Plasma style, see srceryPlasmaStyle above
       iconTheme = "breeze-dark";
       wallpaper = wallpaperImage;
       wallpaperFillMode = "preserveAspectCrop";
@@ -144,6 +159,11 @@ in
     # this is what shows on the lock screen after inactivity/sleep/resume,
     # and defaults to Breeze's own stock wallpaper unless set explicitly.
     kscreenlocker.appearance.wallpaper = wallpaperImage;
+
+    kwin.virtualDesktops = {
+      number = 4;
+      rows = 1;
+    };
 
     # Rounded corners and a Srcery orange outline on the active window
     # (kde-rounded-corners, installed in modules/base.nix). Maximized and
@@ -178,12 +198,9 @@ in
           {
             kickoff.icon = "nix-snowflake-white";
           }
-          {
-            pager.general = {
-              showWindowOutlines = false;
-              displayedText = "none";
-            };
-          }
+          # Own pager widget (home/nixos/plasmoids/pager): small rounded boxes,
+          # the current desktop outlined in the accent colour
+          "dev.woolw.pager"
           {
             iconTasks = {
               launchers = [
@@ -198,7 +215,25 @@ in
           # which the stock text-only system monitor can't style
           "dev.woolw.monitors"
           "org.kde.plasma.marginsseparator"
-          "org.kde.plasma.systemtray"
+          {
+            systemTray.items = rec {
+              # Always in the bar
+              shown = [
+                # also provides the keyboard volume keys, so it must stay loaded
+                "org.kde.plasma.volume"
+                "org.kde.plasma.networkmanagement"
+                "org.kde.plasma.bluetooth"
+              ];
+              # Only these tray widgets are loaded at all; everything else
+              # (volume, clipboard, contacts, printers, weather, ...) is left
+              # out, so the popup and its arrow stay empty. The media player
+              # isn't pinned, so it shows only while something plays.
+              extra = shown ++ [ "org.kde.plasma.mediacontroller" ];
+            };
+          }
+          # Outside the tray, so it is always the rightmost icon (the tray
+          # orders its own icons)
+          "org.kde.plasma.notifications"
           # Own clock widget (home/nixos/plasmoids/clock): bold HH:mm beside a
           # smaller, dimmer yyyy-MM-dd, which the stock clock can't style
           "dev.woolw.clock"
@@ -230,6 +265,8 @@ in
   # Own panel widgets, found by Plasma under their plugin Id
   home.file.".local/share/plasma/plasmoids/dev.woolw.clock".source = ./plasmoids/clock;
   home.file.".local/share/plasma/plasmoids/dev.woolw.monitors".source = ./plasmoids/monitors;
+  home.file.".local/share/plasma/plasmoids/dev.woolw.pager".source = ./plasmoids/pager;
+  home.file.".local/share/plasma/desktoptheme/srcery-oled".source = srceryPlasmaStyle;
 
   # KRunner's window icon is looked up by theme name "krunner" (see
   # org.kde.krunner.desktop), resolved via Plasma's active icon theme

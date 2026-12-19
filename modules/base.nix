@@ -159,32 +159,6 @@
     shell = pkgs.fish;
   };
 
-  # macOS-style Super+key → Ctrl+key for copy/paste/etc.
-  services.keyd = {
-    enable = true;
-    keyboards.default = {
-      ids = [ "*" ];
-      settings = {
-        main = {
-          leftmeta = "layer(super)";
-          rightmeta = "layer(super)";
-        };
-        # :M hint passes all unmapped Super+key combos through to the compositor unchanged
-        "super:M" = {
-          a = "C-a";
-          c = "C-c";
-          r = "C-r";
-          s = "C-s";
-          t = "C-t";
-          v = "C-v";
-          w = "C-w";
-          x = "C-x";
-          z = "C-z";
-        };
-      };
-    };
-  };
-
   # KWallet auto-unlock on login (Brave and yt-dlp's cookie access use it)
   security.pam.services.sddm.kwallet.enable = true;
   security.pam.services.login.kwallet.enable = true;

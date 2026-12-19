@@ -1,0 +1,11 @@
+{
+  "KPlugin": {
+    "Authors": [{ "Name": "woolw" }],
+    "Description": "Breeze with an underlined instead of filled active task, for the Srcery OLED colour scheme",
+    "Id": "srcery-oled",
+    "License": "LGPL",
+    "Name": "Srcery OLED",
+    "Version": "1.0"
+  },
+  "X-Plasma-API": "5.0"
+}

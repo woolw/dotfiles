@@ -74,8 +74,8 @@ local config = {
   },
 }
 
--- Pane multiplexing: identical on both platforms (CTRL+SHIFT so it never
--- depends on keyd's Super layer on Linux or Cmd on macOS). Vim-style h/j/k/l
+-- Pane multiplexing: identical on both platforms (CTRL+SHIFT, so it never
+-- clashes with Cmd on macOS). Vim-style h/j/k/l
 -- for navigation; add ALT to split in that direction instead.
 local pane_keys = {
   { key = "h", mods = "CTRL|SHIFT", action = act.ActivatePaneDirection("Left") },
@@ -353,7 +353,8 @@ if is_macos then
   }
 else
   config.keys = {
-    -- Super+C arrives as Ctrl+C via keyd. Copy if text is selected, SIGINT otherwise.
+    -- Ctrl+C copies if text is selected and sends SIGINT otherwise
+    -- (Ctrl+Shift+C always copies).
     {
       key = "c",
       mods = "CTRL",

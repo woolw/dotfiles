@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "woolw" }],
+    "Category": "Windows and Tasks",
+    "Description": "Small rounded boxes for the virtual desktops, the current one outlined in the accent colour",
+    "Icon": "user-desktop",
+    "Id": "dev.woolw.pager",
+    "License": "MIT",
+    "Name": "Desktops",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
