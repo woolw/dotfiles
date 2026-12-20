@@ -214,7 +214,7 @@
     claude-code
 
     # Media
-    inputs.ani-cli-woolw.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.ani-rs.packages.${pkgs.stdenv.hostPlatform.system}.default
     inputs.syncplay-rs.packages.${pkgs.stdenv.hostPlatform.system}.default
     mpv
 

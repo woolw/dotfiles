@@ -1,22 +1,22 @@
 {
   "nodes": {
-    "ani-cli-woolw": {
+    "ani-rs": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1796160776,
-        "narHash": "sha256-qeHAAwfGV3GeQAU7V9QU3xn4TDpInIYFv+x6TNaofOw=",
+        "lastModified": 1797804595,
+        "narHash": "sha256-pl9VLlAevwWkyMEkDJ8mc8PN1vBpJ+rf2X6jy47ZlhA=",
         "owner": "woolw",
-        "repo": "ani-cli",
-        "rev": "84d5c197bda574038a1ca7aea4545a1fee36561c",
+        "repo": "ani-rs",
+        "rev": "11dbf11ce82e5b254a18777c4492da1cc3307b35",
         "type": "github"
       },
       "original": {
         "owner": "woolw",
-        "repo": "ani-cli",
+        "repo": "ani-rs",
         "type": "github"
       }
     },
@@ -173,7 +173,7 @@
     },
     "root": {
       "inputs": {
-        "ani-cli-woolw": "ani-cli-woolw",
+        "ani-rs": "ani-rs",
         "home-manager": "home-manager",
         "lanzaboote": "lanzaboote",
         "nix-flatpak": "nix-flatpak",

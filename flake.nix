@@ -17,13 +17,13 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # my ani-cli fork/patches
-    ani-cli-woolw = {
-      url = "github:woolw/ani-cli";
+    # my ani-cli fork, being rewritten in Rust
+    ani-rs = {
+      url = "github:woolw/ani-rs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # my Rust Syncplay client (ani-cli's -s uses it)
+    # my Rust Syncplay client (ani-rs's -s uses it)
     syncplay-rs = {
       url = "github:woolw/syncplay-rs";
       inputs.nixpkgs.follows = "nixpkgs";
