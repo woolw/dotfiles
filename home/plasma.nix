@@ -50,21 +50,55 @@
           # text-only system monitor can't style
           "dev.woolw.monitors"
           "org.kde.plasma.marginsseparator"
+          # Written as a plain widget rather than plasma-manager's systemTray
+          # helper, which has no way to set knownItems (below)
           {
-            systemTray.items = rec {
-              # Always in the bar
-              shown = [
-                # also provides the keyboard volume keys, so it must stay loaded
-                "org.kde.plasma.volume"
-                "org.kde.plasma.networkmanagement"
-                "org.kde.plasma.bluetooth"
-              ];
-              # Only these tray widgets are loaded at all; everything else
-              # (clipboard, contacts, printers, weather, ...) is left out, so
-              # the popup and its arrow stay empty. The media player isn't
-              # pinned, so it shows only while something plays.
-              extra = shown ++ [ "org.kde.plasma.mediacontroller" ];
-            };
+            name = "org.kde.plasma.systemtray";
+            config.General =
+              let
+                # Always in the bar
+                shown = [
+                  # also provides the keyboard volume keys, so it must stay loaded
+                  "org.kde.plasma.volume"
+                  "org.kde.plasma.networkmanagement"
+                  "org.kde.plasma.bluetooth"
+                ];
+              in
+              {
+                shownItems = shown;
+                # Only these tray widgets are loaded at all; everything else
+                # (clipboard, contacts, printers, weather, ...) is left out, so
+                # the popup and its arrow stay empty. That includes the media
+                # player: it never hides itself, it only drops into the popup
+                # when nothing plays. The media keys don't need it (a KDE
+                # background service handles them).
+                extraItems = shown;
+                # The tray loads every tray widget it hasn't seen before by
+                # itself (KDE Connect's did this after an update, bringing the
+                # arrow back). Listing them as already known keeps them out; a
+                # widget that is new to this list can still slip in.
+                knownItems = [
+                  "org.kde.plasma.mediacontroller"
+                  "org.kde.plasma.devicenotifier"
+                  "org.kde.plasma.clipboard"
+                  "org.kde.plasma.notifications"
+                  "org.kde.plasma.manage-inputmethod"
+                  "org.kde.plasma.cameraindicator"
+                  "org.kde.plasma.printmanager"
+                  "org.kde.plasma.battery"
+                  "org.kde.merkuro.contact.applet"
+                  "org.kde.kscreen"
+                  "org.kde.plasma.networkmanagement"
+                  "org.kde.plasma.brightness"
+                  "org.kde.plasma.bluetooth"
+                  "org.kde.plasma.volume"
+                  "org.kde.plasma.keyboardindicator"
+                  "org.kde.plasma.dwellclicker"
+                  "org.kde.plasma.keyboardlayout"
+                  "org.kde.plasma.weather"
+                  "org.kde.kdeconnect"
+                ];
+              };
           }
           # Outside the tray, so it is always the rightmost icon (the tray
           # orders its own icons)

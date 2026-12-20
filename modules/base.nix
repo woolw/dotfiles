@@ -57,7 +57,7 @@
 
   # KDE Connect (Android phone): notifications, clipboard, files, remote
   # input. Also opens its ports (1714-1764). It runs in the background and is
-  # paired in System Settings; no tray icon, so the tray stays minimal.
+  # paired in System Settings; its tray widget is kept out (home/plasma.nix).
   programs.kdeconnect.enable = true;
 
   # Locale
