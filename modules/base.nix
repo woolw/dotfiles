@@ -60,6 +60,32 @@
   # paired in System Settings; its tray widget is kept out (home/plasma.nix).
   programs.kdeconnect.enable = true;
 
+  # KDE Connect finds devices with IPv4 broadcasts (255.255.255.255) and mDNS
+  # (224.0.0.251). Proton VPN's WireGuard connection routes everything that
+  # the main table only covers with its default route into the tunnel, and
+  # that includes those two, so the phone was never found while the VPN was
+  # up (an existing connection survived: it is unicast to the LAN, which has
+  # its own route). Giving broadcast and multicast a route out of the
+  # Wi-Fi/Ethernet link in the main table keeps them on the LAN; both stay
+  # on the local network anyway, so nothing bypasses the tunnel.
+  networking.networkmanager.dispatcherScripts = [
+    {
+      type = "basic";
+      source = pkgs.writeShellScript "lan-discovery-routes" ''
+        iface="$1" action="$2"
+        [ -n "$CONNECTION_UUID" ] || exit 0
+        type=$(${pkgs.networkmanager}/bin/nmcli -g connection.type connection show "$CONNECTION_UUID" 2>/dev/null)
+        case "$type" in 802-3-ethernet | 802-11-wireless) ;; *) exit 0 ;; esac
+        for dest in 255.255.255.255/32 224.0.0.0/4; do
+          case "$action" in
+            up) ${pkgs.iproute2}/bin/ip route replace "$dest" dev "$iface" metric 1000 ;;
+            down | pre-down) ${pkgs.iproute2}/bin/ip route del "$dest" dev "$iface" 2>/dev/null || true ;;
+          esac
+        done
+      '';
+    }
+  ];
+
   # Locale
   time.timeZone = "Europe/Berlin";
   i18n.defaultLocale = "en_US.UTF-8";
