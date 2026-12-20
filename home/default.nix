@@ -128,6 +128,13 @@
     };
   };
 
+  # Proton VPN at login. Starting minimized to the tray and connecting to the
+  # fastest server are the app's own settings (~/.config/Proton/VPN).
+  xdg.autostart = {
+    enable = true;
+    entries = [ "${pkgs.protonvpn-gui}/share/applications/proton.vpn.app.gtk.desktop" ];
+  };
+
   # ~/code — scaffolding script for new projects (git + direnv-managed flake devShell)
   home.file."code/new_project.sh" = {
     source = ../code/new_project.sh;
