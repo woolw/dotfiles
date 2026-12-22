@@ -10,8 +10,8 @@
 # then offers the next step that it can do.
 #
 # It runs every step itself (disk, mount, install, dotfiles and password,
-# Secure Boot keys, TPM unlock) except what only the user can do, like firmware
-# settings; for those it says exactly what to do.
+# Secure Boot keys, KEK lock, TPM unlock) except what only the user can do,
+# like firmware settings; for those it says exactly what to do.
 #
 # For automated runs (the VM test in checks.x86_64-linux.setup), every prompt
 # can be answered from the environment instead:
@@ -27,6 +27,7 @@
 #   SETUP_USER_PASSWORD  login password for that user
 #   SETUP_YES=1       answer yes to every confirmation
 #   SETUP_EFIVARS     where to read the firmware variables (testing)
+#   SETUP_RUNDIR      where to note a KEK change until reboot (default: /run)
 
 LUKS_LABEL=cryptroot
 ROOT_LABEL=nixos-root
@@ -337,8 +338,62 @@ ready_secure_boot() { [[ $(sb_state) == setup ]]; }
 
 do_secure_boot() {
   # --microsoft keeps Microsoft's keys next to ours: without them the
-  # firmware rejects the GPU's option ROM (black screen) and Windows.
+  # firmware rejects the GPU's option ROM (black screen) and Windows. It also
+  # puts Microsoft's KEKs in, which the next step takes out again.
   as_root sbctl enroll-keys --microsoft
+}
+
+# --- Step: keep Microsoft from changing the Secure Boot lists ------------------
+
+# A firmware variable's file: efivar <name> [guid] (default: the global one)
+efivar() {
+  echo "${SETUP_EFIVARS:-/sys/firmware/efi/efivars}/$1-${2:-8be4df61-93ca-11d2-aa0d-00e098032b8c}"
+}
+
+# Whether Microsoft's KEKs are enrolled. Anything signed by a KEK may rewrite
+# db and dbx, and Windows Update does: new certificates, new revocations. That
+# changes PCR 7, so the TPM stops unlocking the disk. With only our own KEK
+# ("Key Exchange Key"), only we can change them. db keeps Microsoft's
+# certificates either way, so Windows and the GPU's option ROM still load.
+kek_has_microsoft() { grep -qa Microsoft "$(efivar KEK)" 2>/dev/null; }
+
+# Set after the KEK changes. PCR 7 shows the new KEK only from the next boot
+# on, and /run is emptied on reboot.
+KEK_CHANGED=${SETUP_RUNDIR:-/run}/setup-kek-changed
+
+check_kek() {
+  [[ $phase == installer ]] && {
+    echo "later|after Secure Boot"
+    return
+  }
+  case $(sb_state) in
+  ours-on | ours-off) ;;
+  *)
+    echo "later|after Secure Boot"
+    return
+    ;;
+  esac
+  if kek_has_microsoft; then
+    echo "todo|Microsoft's KEKs are enrolled: Windows Update can change db/dbx and break the TPM unlock"
+  else
+    echo "done|only our key can change db/dbx"
+  fi
+}
+
+do_kek() {
+  say "Replacing the KEK list with only our key (signed with our PK)…"
+  # efivarfs marks these immutable against accidental writes, and sbctl
+  # checks all three. The flag comes back on the next boot.
+  as_root chattr -i "$(efivar PK)" "$(efivar KEK)" "$(efivar db d719b2cb-3d3a-4596-a3bc-dad00e67656f)"
+  # sbctl refuses any enrollment while an option ROM (the GPU's) is in the
+  # boot chain, in case the certificate that signs it goes missing. That
+  # certificate is in db, and --partial KEK writes only KEK, so the override
+  # is safe here.
+  as_root sbctl enroll-keys --partial KEK --yes-this-might-brick-my-machine
+  as_root touch "$KEK_CHANGED"
+  say "Done. Windows will log failed Secure Boot updates from now on; that's expected." \
+    "PCR 7 changes with the KEK, so the next boot asks for the passphrase once." \
+    "Reboot, then run this again to enroll the TPM for the new state."
 }
 
 check_tpm() {
@@ -351,6 +406,15 @@ check_tpm() {
     echo "later|after Secure Boot"
     return
   }
+  # PCR 7 changes with the KEK: a TPM slot enrolled before that lasts one boot
+  if kek_has_microsoft; then
+    echo "later|after locking the Secure Boot lists"
+    return
+  fi
+  [[ -e $KEK_CHANGED ]] && {
+    echo "later|reboot first: the KEK changed since this boot"
+    return
+  }
   luks=$(label_dev "$LUKS_LABEL") || {
     echo "unknown|no $LUKS_LABEL partition"
     return
@@ -360,7 +424,9 @@ check_tpm() {
     return
   }
   slots=$(luks_slots "$luks")
-  if grep -qx tpm2 <<<"$slots" && grep -qx recovery <<<"$slots"; then
+  if grep -qx tpm2 <<<"$slots" && ! tpm_unlocks "$luks"; then
+    echo "todo|the TPM refuses to unlock (the firmware or Secure Boot lists changed)"
+  elif grep -qx tpm2 <<<"$slots" && grep -qx recovery <<<"$slots"; then
     echo "done|tpm2 and recovery key enrolled"
   elif grep -qx tpm2 <<<"$slots"; then
     echo "todo|tpm2 enrolled, no recovery key"
@@ -372,11 +438,23 @@ check_tpm() {
 # The LUKS container's unlock methods, one per line (password, recovery, tpm2)
 luks_slots() { as_root systemd-cryptenroll "$1" 2>/dev/null | awk 'NR > 1 { print $2 }'; }
 
+# Whether the TPM would release the key right now, without opening anything.
+# The tpm2 token plugin is systemd's. This cryptsetup looks for plugins only
+# in its own folder and ignores --external-tokens-path, but then falls back to
+# loading the plugin by name, which LD_LIBRARY_PATH can point at systemd's
+# folder. env passes it through sudo, which drops it otherwise.
+tpm_unlocks() {
+  local plugins
+  plugins=$(readlink -f "$(dirname "$(readlink -f "$(command -v systemd-cryptenroll)")")/../lib/cryptsetup")
+  as_root env LD_LIBRARY_PATH="$plugins" \
+    cryptsetup open --test-passphrase --token-only --token-type systemd-tpm2 "$1" </dev/null >/dev/null 2>&1
+}
+
 # Adds whatever is missing of: a recovery key (shown once) and a TPM slot
 # bound to PCR 7, the Secure Boot state and keys. Kernel updates don't touch
-# PCR 7; a firmware update or new Secure Boot keys do, and then the boot asks
-# for the passphrase until this step runs again (rerun with --step tpm after
-# wiping the old slot: systemd-cryptenroll --wipe-slot=tpm2).
+# PCR 7; a firmware update or new Secure Boot keys or lists do, and then the
+# boot asks for the passphrase until this step runs again (--step tpm): it
+# sees that the TPM refuses and replaces the slot.
 do_tpm() {
   local luks slots key
   luks=$(label_dev "$LUKS_LABEL") || die "No partition labeled $LUKS_LABEL."
@@ -394,10 +472,12 @@ do_tpm() {
       "The recovery key is enrolled, but you didn't confirm saving it. If it's lost, remove it with: sudo systemd-cryptenroll --wipe-slot=recovery /dev/disk/by-label/$LUKS_LABEL, then run this again."
   fi
 
-  if ! grep -qx tpm2 <<<"$slots"; then
+  if ! grep -qx tpm2 <<<"$slots" || ! tpm_unlocks "$luks"; then
     say "Enrolling the TPM (bound to the Secure Boot state, PCR 7)…"
+    # --wipe-slot drops a stale tpm2 slot, only after the new one is added
     printf '%s' "$passphrase" |
-      as_root systemd-cryptenroll --unlock-key-file=/dev/stdin --tpm2-device=auto --tpm2-pcrs=7 "$luks" >/dev/null ||
+      as_root systemd-cryptenroll --unlock-key-file=/dev/stdin --wipe-slot=tpm2 \
+        --tpm2-device=auto --tpm2-pcrs=7 "$luks" >/dev/null ||
       die "Couldn't enroll the TPM (wrong passphrase, or no TPM?)."
     say "Done. From the next boot on, the disk unlocks without a prompt."
   fi
@@ -718,6 +798,7 @@ steps=(
   "installed|Install NixOS"
   "user|Dotfiles and password"
   "secure_boot|Secure Boot"
+  "kek|Lock the Secure Boot lists"
   "tpm|TPM unlock"
 )
 

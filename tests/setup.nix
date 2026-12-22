@@ -6,6 +6,7 @@
   e2fsprogs,
   cryptsetup,
   git,
+  tpm2-tools,
 }:
 
 # VM test for scripts/setup.sh's disk steps, on throwaway virtual disks:
@@ -36,6 +37,7 @@ testers.runNixOSTest {
     tpm = {
       imports = [ machine ];
       virtualisation.tpm.enable = true; # software TPM (swtpm)
+      environment.systemPackages = [ tpm2-tools ]; # to change PCR 7 in the test
     };
   };
 
@@ -190,7 +192,7 @@ testers.runNixOSTest {
         staged = existing.succeed(f"git -c safe.directory={repo} -C {repo} diff --cached --name-only")
         assert "hosts/newbox/configuration.nix" in staged, staged
 
-    with subtest("tpm: adds a recovery key and a TPM slot"):
+    with subtest("tpm: a LUKS disk and fake firmware"):
         tpm.wait_for_unit("multi-user.target")
         tpm.succeed("test -e /dev/tpmrm0")
         tpm.succeed(
@@ -205,7 +207,25 @@ testers.runNixOSTest {
             " { printf '\\x07\\x00\\x00\\x00'; head -c 28 /dev/zero;"
             "   printf '\\x44\\x33\\x22\\x11\\x66\\x55\\x88\\x77\\x99\\xaa\\xbb\\xcc\\xdd\\xee\\xff\\x00'; } > /fake-efivars/PK-$G",
         )
-        tpm_env = f"{ENV} SETUP_PHASE=installed SETUP_EFIVARS=/fake-efivars"
+        tpm_env = f"{ENV} SETUP_PHASE=installed SETUP_EFIVARS=/fake-efivars SETUP_RUNDIR=/fake-run"
+
+    with subtest("kek: Microsoft's KEKs hold the TPM step back"):
+        G = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
+        # Only the certificates' text matters to the check
+        tpm.succeed(f"printf '\\x07\\x00\\x00\\x00Key Exchange Key Microsoft Corporation KEK CA' > /fake-efivars/KEK-{G}")
+        out = checklist_env(tpm, tpm_env)
+        assert "○ Lock the Secure Boot lists" in out, out
+        assert "· TPM unlock" in out, out
+
+    with subtest("kek: our own KEK alone, then a reboot, opens the TPM step"):
+        tpm.succeed(f"printf '\\x07\\x00\\x00\\x00Key Exchange Key' > /fake-efivars/KEK-{G}")
+        tpm.succeed("mkdir -p /fake-run && touch /fake-run/setup-kek-changed")
+        out = checklist_env(tpm, tpm_env)
+        assert "✓ Lock the Secure Boot lists" in out, out
+        assert "reboot first" in out, out
+        tpm.succeed("rm /fake-run/setup-kek-changed")
+
+    with subtest("tpm: adds a recovery key and a TPM slot"):
         assert "○ TPM unlock" in checklist_env(tpm, tpm_env), "TPM step not open"
 
         out = tpm.succeed(f"{tpm_env} setup --step tpm")
@@ -224,5 +244,18 @@ testers.runNixOSTest {
     with subtest("tpm: a rerun has nothing to do"):
         assert "✓ TPM unlock" in checklist_env(tpm, tpm_env)
         tpm.fail(f"{tpm_env} setup --step tpm")
+
+    with subtest("tpm: a changed PCR 7 is noticed, and a rerun replaces the slot"):
+        # What a db/dbx update does on the next boot
+        tpm.succeed("tpm2_pcrextend 7:sha256=" + "ab" * 32)
+        tpm.fail("systemd-cryptsetup attach t /dev/disk/by-label/cryptroot - tpm2-device=auto,headless=true")
+        out = checklist_env(tpm, tpm_env)
+        assert "○ TPM unlock" in out and "refuses" in out, out
+        tpm.succeed(f"{tpm_env} setup --step tpm")
+        slots = tpm.succeed("systemd-cryptenroll /dev/disk/by-label/cryptroot")
+        assert slots.count("tpm2") == 1, slots
+        tpm.succeed("systemd-cryptsetup attach t /dev/disk/by-label/cryptroot - tpm2-device=auto,headless=true")
+        tpm.succeed("test -e /dev/mapper/t && systemd-cryptsetup detach t")
+        assert "✓ TPM unlock" in checklist_env(tpm, tpm_env)
   '';
 }

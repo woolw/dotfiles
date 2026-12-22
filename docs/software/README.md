@@ -4,4 +4,4 @@ This directory contains documented software, configuration, and application-spec
 
 ## Documented Issues
 
-None currently.
+- [Secure Boot: Windows Update breaks the TPM unlock](secure-boot-kek.md)
